@@ -11,7 +11,95 @@ This project follows Semantic Versioning.
 
 ### Added
 
-#### Automated Validation and Testing (v0.4.0 Development)
+#### Integration Validation and Production Readiness (v0.5.0 Development)
+
+- Read-only Ubuntu rsyslog collector preflight validation script.
+- Isolated rsyslog configuration test fixture.
+- Dedicated rsyslog syntax validation script.
+- Integration validation and production readiness documentation.
+- Disposable Ubuntu collector testing guidance.
+- Archive rotation and retention lifecycle testing procedures.
+- Persistent queue interruption and recovery testing guidance.
+- Microsoft Sentinel ingestion acceptance procedures.
+- Production readiness assessment checklist.
+- Integration test evidence requirements.
+- Deployment rollback and recovery validation guidance.
+
+#### Repository Files
+
+- Added `configs/integration/isolated-smoke.conf.example`.
+- Added `scripts/preflight-collector.sh`.
+- Added `scripts/test-isolated-rsyslog.sh`.
+- Added `docs/integration-validation.md`.
+
+#### Isolated Rsyslog Testing
+
+- Introduced a dedicated test ruleset.
+- Added a non-production TCP listener reference using port 15514.
+- Added temporary test archive output.
+- Added isolated configuration syntax validation.
+- Documented synthetic Syslog message testing.
+- Documented duplicate message detection.
+- Documented test cleanup and recovery requirements.
+
+#### Collector Preflight Validation
+
+- Added required command availability checks.
+- Added installed rsyslog configuration syntax validation.
+- Added archive filesystem inspection.
+- Added persistent queue filesystem inspection.
+- Added rsyslog service state inspection.
+- Added Azure Monitor Agent service state inspection.
+
+#### Production Acceptance
+
+- Added infrastructure readiness checks.
+- Added rsyslog configuration acceptance requirements.
+- Added archive retention validation requirements.
+- Added persistent queue recovery acceptance guidance.
+- Added Microsoft Sentinel ingestion acceptance procedures.
+- Added security and configuration review requirements.
+- Added deployment rollback validation requirements.
+- Added evidence-based test acceptance criteria.
+
+### Changed
+
+- Expanded README with v0.5.0 integration validation architecture.
+- Expanded repository structure documentation.
+- Added collector preflight and isolated rsyslog testing guidance.
+- Expanded deployment and validation checklists.
+- Updated implementation status for integration validation.
+- Clarified the distinction between syntax validation, functional testing, and production acceptance.
+- Preserved existing v0.4.0 automated CI validation documentation.
+
+### Security
+
+- Isolated test configuration uses non-production port 15514.
+- Test configuration does not include AMA or Microsoft Sentinel credentials.
+- Collector preflight script does not restart services.
+- Persistent queue interruption testing must use disposable environments.
+- Production queue files must never be deleted during testing.
+- Archive deletion tests must use synthetic data.
+- Customer-specific deployment information must remain outside public repository examples.
+
+### Notes
+
+- v0.5.0 is a development candidate.
+- The isolated rsyslog script currently performs syntax validation only.
+- Automated end-to-end Syslog collection testing is not yet implemented.
+- Full persistent queue recovery simulation is not yet automated.
+- Microsoft Sentinel acceptance testing requires a configured environment.
+- Production collector validation remains pending.
+- Existing v0.4.0 GitHub Actions validation remains unchanged.
+- Do not tag or publish v0.5.0 until the new validation components have been reviewed and tested.
+
+---
+
+## [0.4.0] - 2026-12-26
+
+### Added
+
+#### Automated Validation and Testing
 
 - GitHub Actions workflow for automated repository validation.
 - Automated validation on GitHub pushes and pull requests.
@@ -32,13 +120,11 @@ This project follows Semantic Versioning.
 - Recently modified archive protection test.
 - Persistent queue directory refusal test.
 
-#### Documentation
+#### Repository Files
 
+- Added `.github/workflows/validate.yml`.
+- Added `tests/test_retention.py`.
 - Added `docs/ci-validation.md`.
-- Documented GitHub Actions workflow behavior.
-- Documented local Bash and Python validation commands.
-- Documented automated testing limitations.
-- Added CI verification requirements to the release process.
 
 ### Changed
 
@@ -58,17 +144,16 @@ This project follows Semantic Versioning.
 
 ### Notes
 
-- v0.4.0 is currently a development candidate.
-- GitHub Actions execution and results have not yet been verified.
+- Published as a GitHub pre-release.
+- GitHub Actions validation completed successfully before release.
 - The workflow does not deploy or restart rsyslog, AMA, or production services.
-- Full rsyslog integration testing is not yet implemented.
+- Full rsyslog integration testing was not included.
 - Logrotate debug validation does not perform actual file rotation.
 - Active archive file reopening requires separate runtime validation.
 - Date-stamped retention tests use temporary synthetic files.
 - Retention safety during concurrent production writes is not guaranteed.
 - Microsoft Sentinel ingestion validation remains outside the current CI scope.
-- Production validation is still required before deployment.
-- Do not tag or publish v0.4.0 until the workflow has been reviewed and passes.
+- Production validation remains pending.
 
 ---
 
@@ -285,7 +370,8 @@ Development changes remain under `[Unreleased]` until a new version is tagged.
 
 | Version | Description | Status |
 |---|---|---|
-| Unreleased | Automated validation and testing (proposed v0.4.0) | Development |
+| Unreleased | Integration validation and production readiness (v0.5.0 candidate) | Development |
+| v0.4.0 | Automated validation and testing | Pre-release |
 | v0.3.1 | Standard archive management and retention hardening | Pre-release |
 | v0.3.0 | Hourly log rotation and retention | Pre-release |
 | v0.2.0 | Persistent queue management and recovery | Pre-release |

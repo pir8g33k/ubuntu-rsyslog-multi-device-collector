@@ -2,13 +2,21 @@
 
 **Repository:** [pir8g33k/ubuntu-rsyslog-sentinel-collector](https://github.com/pir8g33k/ubuntu-rsyslog-sentinel-collector)
 
-> Production-oriented Ubuntu rsyslog reference configurations for collecting FortiGate, WatchGuard, VMware ESXi, and vCenter logs, featuring local archiving, persistent queues, standardized archive retention, hourly log rotation, automated validation, and Microsoft Sentinel integration.
+> Production-oriented Ubuntu rsyslog reference configurations for collecting FortiGate, WatchGuard, VMware ESXi, vCenter, and Linux logs, featuring local archiving, persistent queues, standardized archive retention, hourly log rotation, automated validation, integration testing, and Microsoft Sentinel integration.
 
 ## Overview
 
 This repository provides sanitized, reusable configuration templates, operational scripts, and technical documentation for building and maintaining an Ubuntu-based rsyslog collector integrated with Microsoft Sentinel.
 
-The architecture is based on practical deployment and troubleshooting experience involving FortiGate, WatchGuard, VMware ESXi, VMware vCenter, Azure Monitor Agent (AMA), and Microsoft Sentinel.
+The architecture is based on practical deployment and troubleshooting experience involving:
+
+- FortiGate
+- WatchGuard Firebox
+- VMware ESXi
+- VMware vCenter
+- Ubuntu/Linux
+- Azure Monitor Agent (AMA)
+- Microsoft Sentinel
 
 The repository focuses on:
 
@@ -28,6 +36,14 @@ The repository focuses on:
 - Automated retention unit testing
 - Logrotate configuration validation
 - Repository security checks
+- Isolated rsyslog configuration validation
+- Collector preflight and readiness checks
+- Disposable Ubuntu integration testing
+- Archive lifecycle validation
+- Persistent queue interruption and recovery testing
+- End-to-end Microsoft Sentinel acceptance testing guidance
+- Production deployment readiness and rollback validation
+- Evidence-based deployment acceptance
 
 **Important:** This repository contains sanitized reference configurations. It is not a verified export of a production collector.
 
@@ -77,6 +93,15 @@ Actual transport protocols and log formats depend on the source device configura
 - Python retention unit testing
 - Logrotate debug-mode validation
 - Basic sensitive filename detection
+- Read-only collector preflight validation
+- Isolated rsyslog configuration syntax testing
+- Dedicated non-production integration test configurations
+- Disposable Ubuntu collector functional testing guidance
+- Archive rotation and retention lifecycle validation
+- Persistent queue recovery simulation guidance
+- Microsoft Sentinel ingestion acceptance procedures
+- Production deployment readiness assessments
+- Validation evidence collection and reporting
 
 ### Out of scope
 
@@ -94,6 +119,12 @@ The repository does not automatically:
 - Perform complete production integration testing
 - Guarantee safe retention during concurrent writes
 - Perform comprehensive secret scanning
+- Automatically deploy production collector configurations
+- Automatically restart Azure Monitor Agent during testing
+- Execute queue interruption tests against production systems
+- Automatically modify production archive retention
+- Automatically create Microsoft Sentinel acceptance test data
+- Guarantee production readiness based solely on syntax validation
 
 ---
 
@@ -114,6 +145,9 @@ ubuntu-rsyslog-sentinel-collector/
 |-- configs/
 |   |-- rsyslog.conf
 |   |
+|   |-- integration/
+|   |   `-- isolated-smoke.conf.example
+|   |
 |   `-- rsyslog.d/
 |       |-- 20-remote-listeners.conf.example
 |       |-- 30-device-routing.conf.example
@@ -127,6 +161,8 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- check-queues.sh
 |   |-- check-archive-rotation.sh
 |   |-- check-archive-rotation-v2.sh
+|   |-- preflight-collector.sh
+|   |-- test-isolated-rsyslog.sh
 |   `-- export-config.sh
 |
 |-- logrotate/
@@ -153,7 +189,8 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- queue-recovery.md
 |   |-- hourly-log-rotation.md
 |   |-- archive-strategies.md
-|   `-- ci-validation.md
+|   |-- ci-validation.md
+|   `-- integration-validation.md
 |
 `-- customers/
     `-- vitasoy/
@@ -244,6 +281,8 @@ Linux Servers
 8. Monitor archive growth, queue growth, and disk capacity.
 9. Validate Microsoft Sentinel ingestion independently.
 10. Validate repository changes through automated CI checks.
+11. Perform isolated integration testing before production deployment.
+12. Require evidence-based acceptance and rollback validation.
 
 **Important:** Archive rotation and retention processes must never modify or delete files inside `/data/rsyslog-queue`.
 
@@ -515,8 +554,8 @@ Do not configure arbitrary queue limits without assessing these factors.
 
 See:
 
-- [Persistent Queue Architecture](docs/persistent-queues.md)
-- [Queue Recovery Runbook](docs/queue-recovery.md)
+- docs/persistent-queues.md
+- docs/queue-recovery.md
 
 ---
 
@@ -685,7 +724,9 @@ It does not automatically compress archived files.
 Perform a dry run:
 
 ```bash
-python3 retention/dates 14
+python3 retention/date-stamped/retention.py \
+    --root /data/syslog \
+    --days 14
 ```
 
 The script prints matching files without deleting them.
@@ -1104,8 +1145,6 @@ The workflow is configured to run on:
 
 The reference runner is Ubuntu 24.04.
 
-**Status:** Development candidate. GitHub Actions execution and results have not yet been verified.
-
 ### 13.2 CI Validation Architecture
 
 ```text
@@ -1283,7 +1322,7 @@ These limitations must remain documented until additional tests are implemented.
 
 ### 13.11 CI Validation Checklist
 
-Before releasing v0.4.0:
+Before releasing future versions:
 
 - [ ] GitHub Actions workflow is recognized by GitHub.
 - [ ] Workflow starts successfully.
@@ -1307,11 +1346,524 @@ See:
 - tests/test_retention.py
 - .github/workflows/validate.yml
 
-**Release status:** v0.4.0 is not yet tagged or published.
+**Status:** v0.4.0 CI reference implementation published. Production integration validation remains separate.
 
 ---
 
-## 14. Security and Contribution Policy
+## 14. Integration Validation and Production Readiness
+
+### 14.1 Overview
+
+Starting with the v0.5.0 development milestone, the repository introduces an integration validation framework for Ubuntu rsyslog collectors.
+
+The objective is to extend the automated repository checks introduced in v0.4.0 toward functional validation and production readiness.
+
+The framework provides:
+
+- Read-only collector preflight checks
+- Isolated rsyslog configuration syntax testing
+- Dedicated non-production test configurations
+- Disposable Ubuntu collector testing guidance
+- Archive rotation and retention validation
+- Persistent queue recovery testing guidance
+- Microsoft Sentinel ingestion acceptance procedures
+- Deployment readiness and rollback documentation
+
+**Important:** v0.5.0 is an integration validation reference implementation.
+
+It does not automatically deploy or modify production collectors.
+
+Full end-to-end functional testing remains a separate activity.
+
+### 14.2 Integration Validation Architecture
+
+```text
+Repository Source Code
+         |
+         v
+GitHub Actions CI
+         |
+         | Bash syntax
+         | ShellCheck
+         | Python tests
+         | Logrotate debug validation
+         v
+Repository Validation
+         |
+         v
+Isolated Rsyslog Configuration
+         |
+         | Syntax validation
+         | Dedicated test ruleset
+         | TCP port 15514
+         v
+Disposable Ubuntu Test Collector
+         |
+         | Synthetic Syslog messages
+         | Local archive validation
+         | Rotation and retention testing
+         | Queue interruption simulation
+         v
+Integration Test Evidence
+         |
+         v
+Production Readiness Review
+         |
+         | Configuration review
+         | Security validation
+         | Capacity assessment
+         | Backup and rollback
+         v
+Approved Deployment
+         |
+         v
+AMA and Microsoft Sentinel Validation
+```
+
+Each validation stage should produce evidence before progressing to the next stage.
+
+A successful repository CI run does not automatically establish production readiness.
+
+### 14.3 Included Components
+
+The repository includes the following v0.5.0 components:
+
+| File | Description |
+|---|---|
+| `configs/integration/isolated-smoke.conf.example` | Isolated rsyslog test configuration |
+| `scripts/preflight-collector.sh` | Read-only collector readiness inspection |
+| `scripts/test-isolated-rsyslog.sh` | Isolated rsyslog syntax validation |
+| `docs/integration-validation.md` | Integration validation and acceptance guide |
+
+These components supplement the existing v0.4.0 automated validation framework.
+
+They do not replace the existing configuration templates or operational scripts.
+
+### 14.4 Collector Preflight Validation
+
+The repository includes:
+
+```text
+scripts/preflight-collector.sh
+```
+
+This script performs preliminary collector readiness checks.
+
+The checks include:
+
+1. Required command availability
+2. Installed rsyslog configuration syntax
+3. Archive filesystem information
+4. Persistent queue filesystem information
+5. Rsyslog service state
+6. Azure Monitor Agent service state
+
+#### Execute Preflight Validation
+
+On a suitable Ubuntu collector:
+
+```bash
+sudo bash scripts/preflight-collector.sh
+```
+
+The script is intended to be read-only.
+
+It does not:
+
+- Restart rsyslog
+- Restart Azure Monitor Agent
+- Modify configuration files
+- Create Data Collection Rules
+- Delete archived logs
+- Modify persistent queues
+- Change Microsoft Sentinel ingestion settings
+
+#### Important Considerations
+
+The script reports command availability, configuration syntax, filesystem information, and service states.
+
+An active service does not guarantee successful log collection.
+
+An inactive Azure Monitor Agent does not necessarily indicate an unexpected failure.
+
+For example, AMA may have been intentionally stopped during ingestion-cap remediation.
+
+The preflight script must not automatically restart AMA.
+
+### 14.5 Isolated Rsyslog Configuration Testing
+
+The repository includes:
+
+```text
+configs/integration/isolated-smoke.conf.example
+```
+
+This configuration provides a minimal, isolated rsyslog test fixture.
+
+It is intended for a disposable Ubuntu testing environment.
+
+#### Reference Settings
+
+| Parameter | Reference value |
+|---|---|
+| Test protocol | TCP |
+| Test port | 15514 |
+| Test ruleset | smoke_rules |
+| Output module | omfile |
+| Output location | /tmp/rsyslog-smoke.log |
+| Work directory | /tmp/rsyslog-smoke-work |
+| AMA forwarding | Not configured |
+| Microsoft Sentinel ingestion | Not configured |
+
+These values are intentionally separate from the standard production Syslog listener on port 514.
+
+#### Reference Configuration
+
+```rsyslog
+global(workDirectory="/tmp/rsyslog-smoke-work")
+
+module(load="imtcp")
+module(load="omfile")
+
+template(
+    name="SmokeLine"
+    type="string"
+    string="%msg%\n"
+)
+
+ruleset(name="smoke_rules") {
+    action(
+        type="omfile"
+        file="/tmp/rsyslog-smoke.log"
+        template="SmokeLine"
+    )
+}
+
+input(
+    type="imtcp"
+    port="15514"
+    ruleset="smoke_rules"
+)
+```
+
+**Important:** This configuration is a test fixture, not a production-ready collector configuration.
+
+It must not be copied directly into the active production rsyslog configuration.
+
+### 14.6 Isolated Rsyslog Syntax Validation
+
+The repository includes:
+
+```text
+scripts/test-isolated-rsyslog.sh
+```
+
+Run:
+
+```bash
+bash scripts/test-isolated-rsyslog.sh
+```
+
+The script validates the isolated configuration using rsyslog's syntax-checking functionality.
+
+The underlying command is:
+
+```bash
+rsyslogd -N1 \
+    -f configs/integration/isolated-smoke.conf.example
+```
+
+This validates configuration syntax without starting the test listener.
+
+#### What a Successful Result Confirms
+
+A successful syntax validation indicates that the installed rsyslog version accepts the test configuration.
+
+#### What It Does Not Confirm
+
+It does not prove:
+
+- TCP port 15514 can receive messages
+- Device logs are being collected
+- Archive files are being written
+- File permissions are correct
+- Persistent queues recover successfully
+- AMA receives forwarded messages
+- Microsoft Sentinel ingestion succeeds
+
+These require additional functional testing.
+
+### 14.7 Disposable Ubuntu Functional Testing
+
+Functional testing should be performed in a disposable Ubuntu environment.
+
+The recommended environment includes:
+
+- Ubuntu Server
+- Rsyslog installed
+- Isolated test configuration
+- Dedicated test listener
+- Temporary archive directory
+- No production credentials
+- No production device forwarding
+- No production AMA configuration
+
+#### Recommended Test Sequence
+
+1. Provision a disposable Ubuntu test environment.
+2. Install the required rsyslog packages.
+3. Review the isolated test configuration.
+4. Create the required temporary work directory.
+5. Validate the configuration using `rsyslogd -N1`.
+6. Start a separate rsyslog test instance.
+7. Send a known synthetic Syslog message to TCP port 15514.
+8. Verify the message is written to the expected test archive.
+9. Confirm that the message is not duplicated.
+10. Stop the isolated test instance.
+11. Record the test results.
+12. Remove only the temporary test resources.
+
+Use a dedicated PID file and verify the installed rsyslog command-line options before starting a separate instance.
+
+Do not run the isolated test configuration against the production collector.
+
+### 14.8 Archive Rotation and Retention Testing
+
+Archive lifecycle testing should cover both supported archive management strategies.
+
+#### Fixed-Name Archives
+
+Test:
+
+- Logrotate configuration parsing
+- Hourly rotation scheduling
+- Archive compression
+- Delayed compression
+- Rotation count behavior
+- File ownership and permissions
+- Rsyslog file reopening
+- Continued log writing after rotation
+- Disk capacity impact
+
+#### Date-Stamped Archives
+
+Test:
+
+- Filename matching
+- Dry-run behavior
+- File age evaluation
+- Modification-time checks
+- Protection of active files
+- Explicit deletion using `--apply`
+- Exclusion of persistent queue directories
+- Retention and recovery requirements
+
+All destructive tests must use disposable synthetic archives.
+
+Production archive deletion must not be used as a routine validation method.
+
+### 14.9 Persistent Queue Interruption and Recovery Testing
+
+Persistent queue testing should be performed using a disposable collector and isolated forwarding destination.
+
+The objective is to validate buffering and recovery when a downstream destination becomes temporarily unavailable.
+
+#### Recommended Test Sequence
+
+1. Configure an isolated forwarding destination.
+2. Configure a persistent rsyslog forwarding queue.
+3. Confirm normal message forwarding.
+4. Temporarily make the test destination unavailable.
+5. Continue sending synthetic Syslog messages.
+6. Observe queue growth.
+7. Restore the test destination.
+8. Observe queue processing and recovery.
+9. Compare sent and received message counts.
+10. Document message loss, duplication, or delivery delays.
+
+#### Important Safeguards
+
+- Do not interrupt production AMA.
+- Do not delete production queue files.
+- Do not simulate disk exhaustion on production storage.
+- Do not modify production DCR associations.
+- Do not assume successful queue recovery without evidence.
+
+The existing persistent queue configuration remains a reference implementation.
+
+### 14.10 Microsoft Sentinel Acceptance Validation
+
+Microsoft Sentinel validation should be performed separately from local collector testing.
+
+The acceptance process should verify:
+
+1. Azure Monitor Agent installation and state
+2. Data Collection Rule associations
+3. Syslog facility configuration
+4. CEF formatting
+5. Expected source devices
+6. CommonSecurityLog ingestion
+7. Syslog ingestion
+8. Duplicate event collection
+9. Event timestamps
+10. Ingestion latency
+
+#### Example: Syslog Ingestion
+
+```kql
+Syslog
+| where TimeGenerated >= ago(1h)
+| summarize
+    Events = count(),
+    LastEvent = max(TimeGenerated)
+    by Computer, Facility
+| order by Events desc
+```
+
+#### Example: CEF Ingestion
+
+```kql
+CommonSecurityLog
+| where TimeGenerated >= ago(1h)
+| summarize
+    Events = count(),
+    LastEvent = max(TimeGenerated)
+    by DeviceVendor, DeviceProduct
+| order by Events desc
+```
+
+These queries provide ingestion visibility.
+
+They do not independently prove that every source event was delivered.
+
+For stronger validation, compare known synthetic test events against the corresponding source-side records.
+
+### 14.11 Production Readiness Assessment
+
+Before production deployment, review the following areas.
+
+#### Infrastructure
+
+- [ ] Ubuntu version confirmed.
+- [ ] CPU and memory capacity reviewed.
+- [ ] Disk capacity reviewed.
+- [ ] Archive storage location confirmed.
+- [ ] Queue storage location confirmed.
+- [ ] Filesystem permissions reviewed.
+- [ ] Network access controls confirmed.
+
+#### Rsyslog
+
+- [ ] Configuration syntax validation passes.
+- [ ] Listener configuration reviewed.
+- [ ] Routing rules validated.
+- [ ] Local archive configuration validated.
+- [ ] Persistent forwarding queue configured.
+- [ ] Duplicate forwarding actions excluded.
+- [ ] Rsyslog service recovery behavior reviewed.
+
+#### Archive Management
+
+- [ ] Archive strategy selected.
+- [ ] Retention requirements approved.
+- [ ] Logrotate policies reviewed.
+- [ ] Existing rotation schedules checked.
+- [ ] Compression behavior validated.
+- [ ] Active archive files protected.
+- [ ] Persistent queue directories excluded.
+- [ ] Disk monitoring configured.
+
+#### Microsoft Sentinel
+
+- [ ] AMA installation validated.
+- [ ] DCR associations reviewed.
+- [ ] Syslog ingestion validated.
+- [ ] CEF ingestion validated.
+- [ ] Duplicate ingestion checked.
+- [ ] Expected source devices confirmed.
+- [ ] Ingestion latency reviewed.
+
+#### Security
+
+- [ ] Production credentials protected.
+- [ ] Customer-specific information excluded from public repositories.
+- [ ] Network access restricted.
+- [ ] Configuration permissions reviewed.
+- [ ] Logs protected against unauthorized access.
+- [ ] Security review completed.
+
+#### Recovery
+
+- [ ] Configuration backup completed.
+- [ ] Rollback procedure documented.
+- [ ] Queue recovery procedure reviewed.
+- [ ] Archive recovery procedure reviewed.
+- [ ] Service recovery procedures validated.
+- [ ] Deployment approval obtained.
+
+### 14.12 Validation Evidence Requirements
+
+Every integration test should produce traceable evidence.
+
+Recommended evidence fields:
+
+| Field | Description |
+|---|---|
+| Test ID | Unique test identifier |
+| Test name | Validation scenario |
+| Environment | Test or production |
+| Ubuntu version | Operating system version |
+| Rsyslog version | Installed rsyslog version |
+| Git commit | Tested repository commit |
+| Configuration | Configuration under test |
+| Test command | Command executed |
+| Expected result | Acceptance criteria |
+| Actual result | Observed outcome |
+| Status | Passed, Failed, or Not Executed |
+| Evidence | Logs, screenshots, or output |
+| Tested by | Responsible engineer |
+| Test date | Execution date |
+| Remarks | Findings and corrective actions |
+
+Do not mark a test as passed unless supporting evidence exists.
+
+### 14.13 Rollback and Recovery
+
+Production deployment must include a documented rollback procedure.
+
+The procedure should identify:
+
+1. Existing configuration backup
+2. Files introduced or modified
+3. Services affected
+4. Expected rollback behavior
+5. Archive and queue preservation requirements
+6. Validation after rollback
+7. Responsible implementation team
+8. Required customer approvals
+
+Do not delete persistent queue files as part of routine rollback.
+
+Do not automatically restart AMA if it was intentionally stopped.
+
+### 14.14 Integration Validation Documentation
+
+See:
+
+- docs/integration-validation.md
+- docs/installation.md
+- docs/troubleshooting.md
+- docs/recovery.md
+- docs/persistent-queues.md
+- docs/queue-recovery.md
+- docs/archive-strategies.md
+- docs/ci-validation.md
+
+**Status:** v0.5.0 development candidate. Production validation pending.
+
+---
+
+## 15. Security and Contribution Policy
 
 Never commit:
 
@@ -1341,7 +1893,7 @@ These exclusions do not replace the requirement to review files before committin
 
 ---
 
-## 15. Implementation Status
+## 16. Implementation Status
 
 | Capability | Current state |
 |---|---|
@@ -1359,14 +1911,23 @@ These exclusions do not replace the requirement to review files before committin
 | Archive monitoring v2 | Added; production validation pending |
 | Archive retention | Environment-specific sizing required |
 | Daily rotation reference | Available for fixed filenames |
-| GitHub Actions CI | v0.4.0 candidate; execution pending |
+| GitHub Actions CI | Implemented in v0.4.0 |
 | Bash syntax validation | Configured in CI |
 | ShellCheck validation | Configured in CI |
 | Python syntax validation | Configured in CI |
-| Python retention unit tests | Added; CI results pending |
+| Python retention unit tests | Added |
 | Logrotate debug validation | Configured in CI |
 | Basic sensitive filename checks | Configured in CI |
 | Full rsyslog integration tests | Not implemented |
+| Collector preflight validation | Read-only reference script added |
+| Isolated rsyslog test configuration | Reference fixture added |
+| Isolated rsyslog syntax testing | Script added; Ubuntu validation pending |
+| Disposable collector functional testing | Documented; execution pending |
+| Archive lifecycle integration testing | Documented; execution pending |
+| Persistent queue recovery simulation | Documented; execution pending |
+| Microsoft Sentinel acceptance testing | Documented; execution pending |
+| Production readiness assessment | Checklist added |
+| Integration test evidence requirements | Documented |
 | Microsoft Sentinel / AMA integration | Documentation and validation guidance |
 | Automated DCR deployment | Not implemented |
 | Customer-specific Vitasoy overlay | Sanitized examples only |
@@ -1374,7 +1935,7 @@ These exclusions do not replace the requirement to review files before committin
 
 ---
 
-## 16. Versioning and Changelog
+## 17. Versioning and Changelog
 
 This project follows Semantic Versioning.
 
@@ -1386,12 +1947,13 @@ This project follows Semantic Versioning.
 | v0.2.0 | Persistent queue management and recovery | Pre-release published |
 | v0.3.0 | Hourly log rotation and retention | Pre-release published |
 | v0.3.1 | Standard archive management and retention hardening | Pre-release published |
-| Unreleased | Automated validation and testing | Development |
+| v0.4.0 | Automated validation and testing | Pre-release published |
+| Unreleased | Integration validation and production readiness | Development |
 
 The next proposed release is:
 
 ```text
-v0.4.0
+v0.5.0
 ```
 
 This version is not yet tagged or published.
@@ -1418,7 +1980,7 @@ Production configuration changes require separate validation and approval.
 
 ---
 
-## 17. References
+## 18. References
 
 ### Rsyslog
 
@@ -1433,7 +1995,7 @@ Production configuration changes require separate validation and approval.
 
 ---
 
-## 18. License
+## 19. License
 
 No license is granted by default.
 

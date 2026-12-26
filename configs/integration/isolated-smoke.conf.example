@@ -1,0 +1,10 @@
+# ISOLATED test configuration, NOT a production drop-in.
+# Use only with a dedicated rsyslogd instance in a disposable Ubuntu environment.
+global(workDirectory="/tmp/rsyslog-smoke-work")
+module(load="imtcp")
+module(load="omfile")
+template(name="SmokeLine" type="string" string="%msg%\n")
+ruleset(name="smoke_rules") {
+    action(type="omfile" file="/tmp/rsyslog-smoke.log" template="SmokeLine")
+}
+input(type="imtcp" port="15514" ruleset="smoke_rules")
