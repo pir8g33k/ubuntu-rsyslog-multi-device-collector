@@ -43,12 +43,22 @@ jobs:
       # v0.5.0: Isolated rsyslog configuration validation
       - name: Prepare isolated rsyslog test environment
         run: |
-          sudo mkdir -p /tmp/rsyslog-smoke-work
-          sudo chmod 700 /tmp/rsyslog-smoke-work
+          sudo install -d -m 700 /tmp/rsyslog-smoke-work
+
+          sudo install -m 644 \
+            configs/integration/isolated-smoke.conf.example \
+            /etc/rsyslog.d/isolated-smoke-ci.conf
 
       - name: Validate isolated rsyslog configuration
         run: |
-          sudo bash scripts/test-isolated-rsyslog.sh
+          sudo rsyslogd -N1 \
+            -f /etc/rsyslog.d/isolated-smoke-ci.conf
+
+      - name: Cleanup isolated rsyslog test environment
+        if: always()
+        run: |
+          sudo rm -f /etc/rsyslog.d/isolated-smoke-ci.conf
+          sudo rmdir /tmp/rsyslog-smoke-work 2>/dev/null || true
 
       - name: Check for common secret file types
         run: |
