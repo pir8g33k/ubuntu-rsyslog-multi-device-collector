@@ -163,7 +163,8 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- check-archive-rotation-v2.sh
 |   |-- preflight-collector.sh
 |   |-- test-isolated-rsyslog.sh
-|   `-- export-config.sh
+|   |-- export-config.sh
+  `-- test-functional-rsyslog.py
 |
 |-- logrotate/
 |   |-- remote-syslog.example
@@ -190,7 +191,8 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- hourly-log-rotation.md
 |   |-- archive-strategies.md
 |   |-- ci-validation.md
-|   `-- integration-validation.md
+|   |-- integration-validation.md
+  `-- functional-ci.md
 |
 `-- customers/
     `-- vitasoy/
@@ -1231,10 +1233,11 @@ ShellCheck findings must be reviewed before merging changes.
 
 ### 13.6 Python Syntax Validation
 
-The workflow validates the date-stamped retention script:
+The workflow validates the date-stamped retention script and the v0.6.0 functional smoke-test script:
 
 ```bash
 python3 -m py_compile retention/date-stamped/retention.py
+python3 -m py_compile scripts/test-functional-rsyslog.py
 ```
 
 This checks Python syntax without running archive deletion.
@@ -1266,7 +1269,7 @@ They do not operate on production archive directories.
 
 ### 13.8 Logrotate Configuration Validation
 
-The workflow checks logrotate reference configurations using debug mode.
+The workflow stages logrotate reference configurations with root ownership, then checks them using debug mode and treats reported errors as failures.
 
 Example:
 
@@ -1306,11 +1309,11 @@ Additional secret scanning and manual review remain necessary.
 
 The current CI implementation does not:
 
-- Deploy rsyslog
+- Deploy rsyslog to production
 - Install Azure Monitor Agent
 - Create Data Collection Rules
 - Restart production services
-- Perform complete rsyslog integration testing
+- Perform complete end-to-end rsyslog/AMA/Sentinel integration testing
 - Verify real device log ingestion
 - Validate active archive file reopening
 - Test retention against concurrent production writes
@@ -1523,7 +1526,6 @@ These values are intentionally separate from the standard production Syslog list
 global(workDirectory="/tmp/rsyslog-smoke-work")
 
 module(load="imtcp")
-module(load="omfile")
 
 template(
     name="SmokeLine"
@@ -1623,7 +1625,7 @@ The recommended environment includes:
 11. Record the test results.
 12. Remove only the temporary test resources.
 
-Use a dedicated PID file and verify the installed rsyslog command-line options before starting a separate instance.
+For the v0.6.0 automated smoke test, use `-i NONE` to avoid PID-file creation under AppArmor. A manually launched instance requires separate PID and lifecycle planning.
 
 Do not run the isolated test configuration against the production collector.
 
@@ -1859,7 +1861,7 @@ See:
 - docs/archive-strategies.md
 - docs/ci-validation.md
 
-**Status:** v0.5.0 development candidate. Production validation pending.
+**Status:** v0.5.0 pre-release published. Production validation pending.
 
 ---
 
@@ -1918,11 +1920,11 @@ These exclusions do not replace the requirement to review files before committin
 | Python retention unit tests | Added |
 | Logrotate debug validation | Configured in CI |
 | Basic sensitive filename checks | Configured in CI |
-| Full rsyslog integration tests | Not implemented |
+| Full rsyslog integration tests | Limited v0.6.0 smoke test implemented; full end-to-end tests pending |
 | Collector preflight validation | Read-only reference script added |
 | Isolated rsyslog test configuration | Reference fixture added |
-| Isolated rsyslog syntax testing | Script added; Ubuntu validation pending |
-| Disposable collector functional testing | Documented; execution pending |
+| Isolated rsyslog syntax testing | Passed in GitHub Actions Ubuntu runner |
+| Disposable collector functional testing | v0.6.0 localhost TCP smoke test passed in CI; broader tests pending |
 | Archive lifecycle integration testing | Documented; execution pending |
 | Persistent queue recovery simulation | Documented; execution pending |
 | Microsoft Sentinel acceptance testing | Documented; execution pending |
@@ -1948,15 +1950,10 @@ This project follows Semantic Versioning.
 | v0.3.0 | Hourly log rotation and retention | Pre-release published |
 | v0.3.1 | Standard archive management and retention hardening | Pre-release published |
 | v0.4.0 | Automated validation and testing | Pre-release published |
-| Unreleased | Integration validation and production readiness | Development |
+| v0.5.0 | Integration validation and production readiness | Pre-release published |
+| v0.6.0 | Functional localhost TCP Syslog smoke test | Release candidate; CI passed |
 
-The next proposed release is:
-
-```text
-v0.5.0
-```
-
-This version is not yet tagged or published.
+The next proposed release is **v0.6.0**. Its functional CI validation passed, but it is not yet tagged or published.
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete change history.
 
@@ -2012,3 +2009,69 @@ They must be reviewed, tested, and adapted to the target environment.
 The repository does not guarantee uninterrupted log collection, persistent message delivery, or successful Microsoft Sentinel ingestion.
 
 Always preserve existing production configurations and maintain a tested rollback procedure.
+
+## 20. Automated Functional Rsyslog Smoke Test (v0.6.0)
+
+### 20.1 Purpose and verified result
+
+The v0.6.0 GitHub Actions workflow runs `sudo python3 scripts/test-functional-rsyslog.py` on an Ubuntu 24.04 disposable runner. The test starts a separate rsyslog instance, sends one synthetic RFC 5424-style Syslog message over loopback TCP, and checks that the unique marker appears exactly once in the local archive.
+
+**Evidence:** GitHub Actions run `51968822564` succeeded on 2026-12-26 and reported:
+
+```text
+PASS: exactly one synthetic event archived
+```
+
+This establishes a limited local transport-and-archive smoke test, **not** full delivery assurance, production readiness, AMA forwarding, or Sentinel ingestion.
+
+### 20.2 Files and isolation
+
+| Component | Location / value |
+| --- | --- |
+| CI workflow | `.github/workflows/validate.yml` |
+| Test script | `scripts/test-functional-rsyslog.py` |
+| Test documentation | `docs/functional-ci.md` |
+| Configuration | `/etc/rsyslog.d/functional-smoke-ci.conf` |
+| Local output | `/var/log/rsyslog-functional-ci/events.log` |
+| Work directory | `/var/spool/rsyslog/functional-ci/` |
+| Listener | `127.0.0.1:15514` (TCP only) |
+| PID handling | `rsyslogd -i NONE` |
+
+The script refuses to overwrite existing test paths, checks that the TCP port is initially available, validates configuration syntax with `rsyslogd -N1`, starts a separate foreground daemon, sends a UUID-marked event, verifies its archive occurrence, terminates the process, and removes its test paths. The CI runner is disposable; **never run this script on a production collector**.
+
+### 20.3 Run and inspect the CI test
+
+```bash
+# Disposable Ubuntu CI runner only, with rsyslog installed
+sudo python3 scripts/test-functional-rsyslog.py
+```
+
+From a workstation with GitHub CLI:
+
+```powershell
+gh run view 51968822564 `
+  --repo pir8g33k/ubuntu-rsyslog-sentinel-collector `
+  --log | Select-String -Pattern 'PASS: exactly one synthetic event archived'
+```
+
+The test checks one unique marker and includes a brief duplicate-settling interval. It does not prove sustained load handling, exactly-once delivery across restarts, or downstream ingestion completeness.
+
+### 20.4 AppArmor and PID troubleshooting
+
+Ubuntu 24.04's runner enforced an rsyslog AppArmor profile. The first test failed while creating `/run/rsyslog-functional-ci.pid` (`Permission denied`, rsyslog error `-3000`). The corrected test uses `-i NONE`, relying on Python's `subprocess.Popen` for lifecycle management. Configuration and archive paths use locations allowed by the runner profile. Do not disable AppArmor to make CI pass.
+
+Earlier v0.5.0 syntax validation also exposed an unnecessary `module(load="omfile")` directive and a configuration read restriction. The test fixture no longer explicitly loads `omfile`, and CI stages the syntax fixture under `/etc/rsyslog.d/`.
+
+### 20.5 Logrotate CI correction
+
+Logrotate examples are copied to a temporary directory as root-owned files before `logrotate --debug` runs. CI also examines diagnostics for errors. This avoids the earlier false-positive workflow where logrotate ignored repository-owned examples. Debug mode still does not perform a real rotation or validate file reopening.
+
+### 20.6 Remaining acceptance tests
+
+- Persistent queue interruption, replay, and recovery under downstream outage.
+- Actual archive rotation, compression, and file reopening while logs are being written.
+- Multiple events, throughput, sustained load, failure injection, and restart behavior.
+- AMA forwarding, DCR associations, CEF/Syslog table ingestion, and duplicate detection in Microsoft Sentinel.
+- Production filesystem permissions, capacity, retention, rollback, and customer acceptance.
+
+Record environment, commit SHA, workflow run, test output, expected result, and limitations for each acceptance activity. Production validation is separate from GitHub CI.

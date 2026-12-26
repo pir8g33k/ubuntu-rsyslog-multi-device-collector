@@ -9,9 +9,36 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+- Broader queue recovery, archive rotation lifecycle, AMA/Sentinel acceptance, and production validation remain pending.
+
+## [0.6.0] - 2026-12-26 (release candidate; not yet tagged)
+
+### Added
+- Automated functional localhost TCP Syslog smoke test in `scripts/test-functional-rsyslog.py`.
+- CI execution of a separate rsyslog instance on Ubuntu 24.04 with a synthetic UUID-marked event.
+- Verification that the unique event appears exactly once in the isolated local archive.
+- `docs/functional-ci.md` and Python syntax validation for the functional test.
+- AppArmor diagnostic step for the Ubuntu GitHub Actions runner.
+
+### Fixed
+- Disabled isolated rsyslog PID-file creation with `-i NONE` after error `-3000` (`Permission denied`).
+- Moved functional test configuration and archive paths to AppArmor-permitted locations.
+- Staged logrotate examples with root ownership and detected errors in debug output.
+
+### Validation
+- GitHub Actions run `51968822564`: success.
+- Observed output: `PASS: exactly one synthetic event archived`.
+- This confirms one synthetic local TCP-to-archive smoke test, not sustained delivery guarantees.
+
+### Limitations
+- Persistent queue recovery, real rotation/reopening, AMA forwarding, Sentinel ingestion, and production acceptance remain untested.
+- v0.6.0 has not yet been tagged or published.
+
+## [0.5.0] - 2026-12-26
+
 ### Added
 
-#### Integration Validation and Production Readiness (v0.5.0 Development)
+#### Integration Validation and Production Readiness (v0.5.0)
 
 - Read-only Ubuntu rsyslog collector preflight validation script.
 - Isolated rsyslog configuration test fixture.
@@ -84,14 +111,14 @@ This project follows Semantic Versioning.
 
 ### Notes
 
-- v0.5.0 is a development candidate.
+- v0.5.0 was published as a GitHub pre-release.
 - The isolated rsyslog script currently performs syntax validation only.
-- Automated end-to-end Syslog collection testing is not yet implemented.
+- Automated local TCP-to-archive smoke testing was added later in v0.6.0; complete end-to-end testing remains pending.
 - Full persistent queue recovery simulation is not yet automated.
 - Microsoft Sentinel acceptance testing requires a configured environment.
 - Production collector validation remains pending.
-- Existing v0.4.0 GitHub Actions validation remains unchanged.
-- Do not tag or publish v0.5.0 until the new validation components have been reviewed and tested.
+- Existing v0.4.0 checks were retained and extended by v0.5.0 and v0.6.0.
+- Isolated syntax validation passed before v0.5.0 publication.
 
 ---
 
@@ -370,7 +397,9 @@ Development changes remain under `[Unreleased]` until a new version is tagged.
 
 | Version | Description | Status |
 |---|---|---|
-| Unreleased | Integration validation and production readiness (v0.5.0 candidate) | Development |
+| Unreleased | Further integration and production acceptance | Development |
+| v0.6.0 | Functional localhost TCP-to-archive smoke test | Release candidate |
+| v0.5.0 | Integration validation and production readiness reference | Pre-release |
 | v0.4.0 | Automated validation and testing | Pre-release |
 | v0.3.1 | Standard archive management and retention hardening | Pre-release |
 | v0.3.0 | Hourly log rotation and retention | Pre-release |
