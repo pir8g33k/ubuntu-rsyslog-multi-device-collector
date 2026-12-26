@@ -140,13 +140,16 @@ ubuntu-rsyslog-sentinel-collector/
 |
 |-- .github/
 |   `-- workflows/
-|       `-- validate.yml
+|       |-- validate.yml
+|       `-- queue-persistence-experimental.yml
 |
 |-- configs/
 |   |-- rsyslog.conf
 |   |
 |   |-- integration/
-|   |   `-- isolated-smoke.conf.example
+|   |   |-- isolated-smoke.conf.example
+|   |   `-- queue-recovery/
+|   |       `-- queue-recovery.conf.example
 |   |
 |   `-- rsyslog.d/
 |       |-- 20-remote-listeners.conf.example
@@ -164,7 +167,7 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- preflight-collector.sh
 |   |-- test-isolated-rsyslog.sh
 |   |-- export-config.sh
-  `-- test-functional-rsyslog.py
+|   `-- test-functional-rsyslog.py
 |
 |-- logrotate/
 |   |-- remote-syslog.example
@@ -180,7 +183,10 @@ ubuntu-rsyslog-sentinel-collector/
 |   `-- rsyslog-archive-rotate.timer.example
 |
 |-- tests/
-|   `-- test_retention.py
+|   |-- test_retention.py
+|   `-- integration/
+|       |-- test_queue_recovery.py
+|       `-- test_queue_persistence.py
 |
 |-- docs/
 |   |-- installation.md
@@ -192,7 +198,7 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- archive-strategies.md
 |   |-- ci-validation.md
 |   |-- integration-validation.md
-  `-- functional-ci.md
+|   `-- functional-ci.md
 |
 `-- customers/
     `-- vitasoy/
@@ -1132,7 +1138,7 @@ Before applying configuration changes:
 
 Starting with the v0.4.0 development milestone, the repository includes a GitHub Actions workflow for automated validation.
 
-The workflow is intended to detect configuration, scripting, and repository-quality issues before changes are released.
+The required workflow detects configuration, scripting, and repository-quality issues before changes are released. The v0.7.0 receiver-outage functional test is part of main validation; graceful-restart persistence runs separately via manual dispatch.
 
 Workflow file:
 
@@ -1233,11 +1239,13 @@ ShellCheck findings must be reviewed before merging changes.
 
 ### 13.6 Python Syntax Validation
 
-The workflow validates the date-stamped retention script and the v0.6.0 functional smoke-test script:
+The workflow validates the date-stamped retention script, v0.6.0 functional smoke-test script, and v0.7.0 queue test Python syntax:
 
 ```bash
 python3 -m py_compile retention/date-stamped/retention.py
 python3 -m py_compile scripts/test-functional-rsyslog.py
+python3 -m py_compile tests/integration/test_queue_recovery.py
+python3 -m py_compile tests/integration/test_queue_persistence.py
 ```
 
 This checks Python syntax without running archive deletion.
@@ -1317,7 +1325,7 @@ The current CI implementation does not:
 - Verify real device log ingestion
 - Validate active archive file reopening
 - Test retention against concurrent production writes
-- Guarantee persistent queue recovery
+- Guarantee persistent queue recovery beyond the tested synthetic receiver-outage and graceful-restart scenarios
 - Verify Microsoft Sentinel ingestion
 - Perform comprehensive secret scanning
 
@@ -1926,7 +1934,9 @@ These exclusions do not replace the requirement to review files before committin
 | Isolated rsyslog syntax testing | Passed in GitHub Actions Ubuntu runner |
 | Disposable collector functional testing | v0.6.0 localhost TCP smoke test passed in CI; broader tests pending |
 | Archive lifecycle integration testing | Documented; execution pending |
-| Persistent queue recovery simulation | Documented; execution pending |
+| Persistent queue recovery simulation | CI validated for receiver outage (10/10), run `51972828911` |
+| Graceful-restart queue persistence | Experimental CI validated (10/10, no duplicates), run `51982110656` |
+| Crash recovery and forced disk spill | Not tested |
 | Microsoft Sentinel acceptance testing | Documented; execution pending |
 | Production readiness assessment | Checklist added |
 | Integration test evidence requirements | Documented |
@@ -1951,9 +1961,10 @@ This project follows Semantic Versioning.
 | v0.3.1 | Standard archive management and retention hardening | Pre-release published |
 | v0.4.0 | Automated validation and testing | Pre-release published |
 | v0.5.0 | Integration validation and production readiness | Pre-release published |
-| v0.6.0 | Functional localhost TCP Syslog smoke test | Release candidate; CI passed |
+| v0.6.0 | Functional localhost TCP Syslog smoke test | Pre-release published |
+| v0.7.0 | Receiver outage and graceful-restart queue recovery | Development; not tagged |
 
-The next proposed release is **v0.6.0**. Its functional CI validation passed, but it is not yet tagged or published.
+The next proposed pre-release is **v0.7.0**. v0.6.0 was previously published as a pre-release. v0.7.0 is not yet tagged or published.
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete change history.
 
@@ -2068,10 +2079,102 @@ Logrotate examples are copied to a temporary directory as root-owned files befor
 
 ### 20.6 Remaining acceptance tests
 
-- Persistent queue interruption, replay, and recovery under downstream outage.
+- Receiver-outage recovery and graceful-restart replay have passed synthetic CI tests in v0.7.0; crash recovery, forced disk spill, sustained-load durability, and production recovery remain untested.
 - Actual archive rotation, compression, and file reopening while logs are being written.
 - Multiple events, throughput, sustained load, failure injection, and restart behavior.
 - AMA forwarding, DCR associations, CEF/Syslog table ingestion, and duplicate detection in Microsoft Sentinel.
 - Production filesystem permissions, capacity, retention, rollback, and customer acceptance.
 
 Record environment, commit SHA, workflow run, test output, expected result, and limitations for each acceptance activity. Production validation is separate from GitHub CI.
+---
+
+## 21. Automated Queue Recovery and Graceful-Restart Persistence (v0.7.0)
+
+### 21.1 Scope
+
+v0.7.0 extends the disposable Ubuntu 24.04 CI tests with two distinct scenarios:
+
+1. **Receiver-outage recovery:** rsyslog remains running while the TCP destination becomes unavailable, then resumes forwarding when it returns.
+2. **Graceful-restart persistence:** rsyslog is stopped using SIGTERM while the destination is unavailable; saved queue files are retained and replayed after restart with the receiver online.
+
+These tests use synthetic messages and localhost TCP receivers. They do not exercise AMA, Microsoft Sentinel, or a production collector.
+
+### 21.2 Test files and workflows
+
+| Component | Path | Purpose |
+|---|---|---|
+| Queue fixture | `configs/integration/queue-recovery/queue-recovery.conf.example` | Isolated TCP forwarding and disk-assisted queue |
+| Outage recovery | `tests/integration/test_queue_recovery.py` | Receiver interruption without rsyslog restart |
+| Persistence | `tests/integration/test_queue_persistence.py` | Graceful shutdown, queue-file inspection, and restart replay |
+| Main CI | `.github/workflows/validate.yml` | Required validation including outage-recovery functional test |
+| Experimental CI | `.github/workflows/queue-persistence-experimental.yml` | Manual `workflow_dispatch` persistence test |
+
+The recovery test uses localhost TCP ports `15515` (input) and `15516` (output). The persistence test rewrites the fixture to use `15517` (input) and `15518` (output). All tests must run only on disposable Ubuntu runners as root, not on production collectors.
+
+### 21.3 Verified receiver-outage recovery
+
+GitHub Actions run **`51972828911`** passed:
+
+- Three baseline events forwarded before the receiver outage.
+- Seven additional events submitted while the receiver was unavailable.
+- After the receiver returned, all ten unique events were received exactly once.
+
+This verifies a bounded synthetic destination-outage scenario, not arbitrary outage durations or sustained-load durability.
+
+### 21.4 Verified graceful-restart persistence
+
+GitHub Actions run **`51982110656`** passed after correcting the receiver port mismatch:
+
+```text
+PASS: non-empty queue files exist after graceful shutdown
+DIAGNOSTIC: device-to-ama-test.00000001: 10/10 expected IDs found in raw bytes
+DIAGNOSTIC: Queue file device-to-ama-test.00000001, size=6080 bytes
+DIAGNOSTIC: device-to-ama-test.qi: 0/10 expected IDs found in raw bytes
+DIAGNOSTIC: Queue file device-to-ama-test.qi, size=578 bytes
+DIAGNOSTIC: Receiver ready on 127.0.0.1:15518
+DIAGNOSTIC: Rsyslog restarted, PID=2799
+DIAGNOSTIC: Queue files after restart: [('device-to-ama-test.00000001', 6080), ('device-to-ama-test.qi', 578)]
+PASS: all 10 queued events replayed exactly once after restart
+NOTE: graceful shutdown persistence only; crash recovery and forced disk spill untested
+```
+
+The `.qi` file is queue metadata; not finding message IDs in its raw bytes is not evidence of message loss. The passing assertion is based on actual messages received after restart.
+
+### 21.5 Failure investigation and correction
+
+The earlier experimental run **`51978475269`** failed with zero of ten messages received and repeated `Connection refused` errors on `127.0.0.1:15518`. The persistence test had imported `start_receiver()` from the outage test, whose fixed listener port was `15516`. The corrected persistence test constructs `Receiver(('127.0.0.1', 15518), ...)` directly, verifies listener readiness, and stops rsyslog before the receiver during cleanup. No production queue configuration was changed.
+
+### 21.6 Main CI evidence
+
+- Main validation passed after experimental isolation: `51977250794`.
+- Persistence-port fix push passed main CI: `51981078559`.
+- Changelog update passed main CI: `51983006378`.
+- Python bytecode ignore update passed main CI: `51983155607`.
+
+The manually triggered persistence workflow remains separate from the required main CI checks. A green main workflow does not itself mean the experimental persistence test ran.
+
+### 21.7 Running and reviewing the experimental test
+
+From PowerShell with GitHub CLI access:
+
+```powershell
+gh workflow run queue-persistence-experimental.yml `
+  --repo pir8g33k/ubuntu-rsyslog-sentinel-collector `
+  --ref pir8g33k/JamesEduard
+
+gh run list `
+  --repo pir8g33k/ubuntu-rsyslog-sentinel-collector `
+  --workflow queue-persistence-experimental.yml `
+  --limit 3
+```
+
+Inspect the selected run ID using `gh run view <RUN_ID> --repo pir8g33k/ubuntu-rsyslog-sentinel-collector --log`. Do not assume the latest run passed until its status and assertions are reviewed.
+
+### 21.8 Validation boundary and remaining work
+
+**CI validated:** synthetic TCP receiver-outage recovery and graceful-shutdown/restart replay of ten events, with no duplicates in the tested runs.
+
+**Not validated:** unexpected process crash or power loss, forced disk spill, prolonged backpressure, queue capacity exhaustion, archive rotation/reopening under live writes, AMA forwarding, Sentinel ingestion, or production deployment acceptance. Test results must not be presented as exactly-once delivery guarantees for production.
+
+**Release status:** v0.7.0 is in development and has not been confirmed tagged or published. Review this README and `CHANGELOG.md`, validate the release commit, and publish only as a pre-release until the remaining acceptance work is completed.
+
