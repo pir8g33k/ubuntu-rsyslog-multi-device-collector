@@ -2,7 +2,7 @@
 
 **Repository:** [pir8g33k/ubuntu-rsyslog-sentinel-collector](https://github.com/pir8g33k/ubuntu-rsyslog-sentinel-collector)
 
-> Production-oriented Ubuntu rsyslog reference configurations for collecting FortiGate, WatchGuard, VMware ESXi, and vCenter logs, featuring local archiving, persistent queues, hourly log rotation, and Microsoft Sentinel integration.
+> Production-oriented Ubuntu rsyslog reference configurations for collecting FortiGate, WatchGuard, VMware ESXi, and vCenter logs, featuring local archiving, persistent queues, standardized archive retention, hourly log rotation, and Microsoft Sentinel integration.
 
 ## Overview
 
@@ -16,7 +16,9 @@ The repository focuses on:
 - Local log archiving
 - Persistent disk-assisted forwarding queues
 - Disk capacity management
-- Hourly log rotation and retention
+- Standardized archive management
+- Fixed-name hourly log rotation
+- Date-stamped archive retention
 - Collector health monitoring
 - Microsoft Sentinel integration
 - Troubleshooting and recovery
@@ -52,10 +54,11 @@ Actual transport protocols and log formats depend on the source device configura
 - Disk-assisted forwarding queues
 - Queue persistence during graceful shutdown
 - Queue storage monitoring
-- Hourly archive rotation reference templates
+- Fixed-name hourly archive rotation
+- Date-stamped archive retention
 - Dedicated systemd rotation scheduling
-- Archive compression and retention configuration
-- Read-only archive rotation inspection
+- Archive compression for supported rotation policies
+- Read-only archive inspection
 - Disk capacity inspection
 - Configuration validation
 - Configuration backup
@@ -103,11 +106,17 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- check-services.sh
 |   |-- check-queues.sh
 |   |-- check-archive-rotation.sh
+|   |-- check-archive-rotation-v2.sh
 |   `-- export-config.sh
 |
 |-- logrotate/
 |   |-- remote-syslog.example
-|   `-- remote-syslog-hourly.example
+|   |-- remote-syslog-hourly.example
+|   `-- fixed-name-hourly.example
+|
+|-- retention/
+|   `-- date-stamped/
+|       `-- retention.py
 |
 |-- systemd/
 |   |-- rsyslog-archive-rotate.service.example
@@ -119,7 +128,8 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- recovery.md
 |   |-- persistent-queues.md
 |   |-- queue-recovery.md
-|   `-- hourly-log-rotation.md
+|   |-- hourly-log-rotation.md
+|   `-- archive-strategies.md
 |
 `-- customers/
     `-- vitasoy/
@@ -150,31 +160,36 @@ Linux Servers
         | Syslog / CEF
         | UDP/TCP 514
         v
-+----------------------------------+
-| Ubuntu rsyslog Collector         |
-|                                  |
-| Remote Syslog Listeners          |
-|             |                    |
-|             v                    |
-| Device Routing Rules             |
-|             |                    |
-|       +-----+------+             |
-|       |            |             |
-|       v            v             |
-| +-----------+  +--------------+  |
-| | Local Log |  | Persistent   |  |
-| | Archives  |  | Forwarding   |  |
-| |           |  | Queue        |  |
-| | /data/    |  | /data/       |  |
-| | syslog/   |  | rsyslog-     |  |
-| |           |  | queue/       |  |
-| +-----------+  +--------------+  |
-|       |               |          |
-|       v               |          |
-| Hourly Archive        |          |
-| Rotation              |          |
-| (Optional)            |          |
-+-----------------------+----------+
++-----------------------------------+
+| Ubuntu rsyslog Collector          |
+|                                   |
+| Remote Syslog Listeners           |
+|             |                     |
+|             v                     |
+| Device Routing Rules              |
+|             |                     |
+|       +-----+------+              |
+|       |            |              |
+|       v            v              |
+| +-----------+  +--------------+   |
+| | Local Log |  | Persistent   |   |
+| | Archives  |  | Forwarding   |   |
+| |           |  | Queue        |   |
+| | /data/    |  | /data/       |   |
+| | syslog/   |  | rsyslog-     |   |
+| |           |  | queue/       |   |
+| +-----------+  +--------------+   |
+|       |               |           |
+|       v               |           |
+| Archive Management    |           |
+|       |               |           |
+| +-----+------------+  |           |
+| |                  |  |           |
+| v                  v  |           |
+| Fixed-name     Date-stamped       |
+| logrotate      retention          |
+|                                   |
++-----------------------+-----------+
                         |
                         | TCP forwarding
                         v
@@ -201,11 +216,12 @@ Linux Servers
 3. Archive logs locally when required.
 4. Forward appropriate events to Azure Monitor Agent.
 5. Use persistent forwarding queues to buffer downstream interruptions.
-6. Rotate supported local archive files independently of forwarding queues.
-7. Monitor archive growth, queue growth, and available disk capacity.
-8. Validate Microsoft Sentinel ingestion separately from collector health.
+6. Select the appropriate archive management strategy.
+7. Keep archive management separate from persistent queues.
+8. Monitor archive growth, queue growth, and disk capacity.
+9. Validate Microsoft Sentinel ingestion independently.
 
-**Important:** The archive rotation process must never modify or delete files inside `/data/rsyslog-queue`.
+**Important:** Archive rotation and retention processes must never modify or delete files inside `/data/rsyslog-queue`.
 
 The exact forwarding destination, listening ports, rulesets, and queue paths must be verified against the deployed collector.
 
@@ -273,7 +289,13 @@ sudo bash scripts/check-queues.sh
 ### Inspect archive rotation
 
 ```bash
-sudo bash scripts/check-archive-rotation.sh
+sudo bash scripts/check-archive-rotation-v2.sh
+```
+
+The archive inspection script supports an optional archive directory argument:
+
+```bash
+sudo bash scripts/check-archive-rotation-v2.sh /data/syslog
 ```
 
 These inspection scripts are intended to be read-only.
@@ -514,37 +536,48 @@ Do not assume they exist on every collector.
 
 ---
 
-## 8. Hourly Log Rotation and Retention
+## 8. Standard Archive Management
 
 ### 8.1 Overview
 
-The repository includes an opt-in hourly log rotation reference implementation for Ubuntu rsyslog collectors.
+The repository supports two independent archive management strategies:
 
-This feature is intended to help control local archive growth while maintaining separation between archived device logs and persistent forwarding queues.
+1. Fixed-name archive rotation
+2. Date-stamped archive retention
 
-The implementation uses:
+The appropriate strategy depends on how rsyslog creates and writes local archive files.
+
+Only one archive management strategy should manage a given set of files.
+
+### 8.2 Strategy A: Fixed-Name Archives
+
+Example:
+
+```text
+/data/syslog/example/current.log
+```
+
+This strategy uses:
 
 - logrotate
-- systemd service
-- systemd timer
+- Hourly systemd scheduling
 - Archive compression
-- Rotation retention
-- Read-only operational inspection
+- Configurable rotation count
+- Rsyslog file-reopening validation
 
-**Status:** Reference implementation added. Production validation pending.
+Reference:
 
-### 8.2 Included Components
+```text
+logrotate/fixed-name-hourly.example
+```
 
-| File | Description |
-|---|---|
-| `logrotate/remote-syslog.example` | Existing daily rotation reference |
-| `logrotate/remote-syslog-hourly.example` | Hourly logrotate configuration |
-| `systemd/rsyslog-archive-rotate.service.example` | Dedicated rotation service |
-| `systemd/rsyslog-archive-rotate.timer.example` | Hourly rotation schedule |
-| `scripts/check-archive-rotation.sh` | Read-only rotation inspection |
-| `docs/hourly-log-rotation.md` | Deployment, validation, and recovery guide |
+The previous v0.3.0 example remains available:
 
-### 8.3 Reference Settings
+```text
+logrotate/remote-syslog-hourly.example
+```
+
+#### Reference rotation settings
 
 | Setting | Value |
 |---|---|
@@ -553,40 +586,20 @@ The implementation uses:
 | Approximate retention | 7 days |
 | Compression | Enabled |
 | Delayed compression | Enabled |
-| Archive location | `/data/syslog/` |
-| Queue storage | `/data/rsyslog-queue/`, excluded |
 | Scheduling | systemd timer |
-| Production status | Validation pending |
 
 The `rotate 168` setting retains up to 168 rotated copies per configured log file.
 
 When rotation occurs every hour, this corresponds to approximately seven days of rotated archives.
 
-Actual retention and disk usage depend on:
+Actual retention depends on rotation frequency, file activity, and the configured policy.
 
-- Whether files are empty
-- Whether files rotate successfully
-- Compression effectiveness
-- Incoming log volume
-- Available disk capacity
-- Other retention policies
+This is not a disk quota.
 
-This setting is not a disk quota.
-
-### 8.4 Example Hourly Rotation Policy
-
-The reference file is:
-
-```text
-logrotate/remote-syslog-hourly.example
-```
-
-Example:
+### 8.3 Fixed-Name Rotation Example
 
 ```conf
-# Opt-in example for fixed-name archive files only.
-
-/data/syslog/fortigate/current.log /data/syslog/watchguard/current.log /data/syslog/vmware/current.log {
+/data/syslog/example/current.log {
     hourly
     rotate 168
     missingok
@@ -599,60 +612,121 @@ Example:
     sharedscripts
 
     postrotate
-        /usr/bin/systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+        /usr/bin/systemctl kill -s HUP rsyslog.service
     endscript
 }
 ```
 
-**Important:** The example paths are placeholders.
+**Important:**
 
-The policy must be adapted to the actual archive filenames and directory structure.
+The example path is illustrative.
 
-The `postrotate` action sends a HUP signal to rsyslog.
+The policy must be adapted to actual archive filenames, ownership, and permissions.
 
-This does not independently prove that rsyslog has reopened every output file.
+The `postrotate` command sends HUP to rsyslog.
 
-Verify the behavior on the target rsyslog version and output modules.
+Validate that the installed rsyslog version and output modules safely reopen the active files.
 
-### 8.5 Fixed-Name Versus Date-Stamped Archives
+Do not assume that a successful signal guarantees successful file reopening.
 
-This distinction is critical.
-
-#### Fixed-name archives
+### 8.4 Strategy B: Date-Stamped Archives
 
 Example:
 
 ```text
-/data/syslog/fortigate/current.log
+/data/syslog/example/2026-12-26.log
 ```
 
-A fixed-name file can be rotated by logrotate using the supplied reference policy, subject to validation.
+This strategy uses rsyslog-generated filenames and a separate age-based retention process.
 
-#### Date-stamped archives
-
-Example:
+Reference:
 
 ```text
-/data/syslog/fortigate/2026-12-26.log
+retention/date-stamped/retention.py
 ```
 
-Date-stamped files may already be separated by the rsyslog output template.
+The script supports:
 
-The supplied fixed-name logrotate policy must not be applied directly to these files.
+- Age-based retention
+- Dry-run mode by default
+- Explicit deletion using `--apply`
+- Filename validation
+- Modification-time checks
+- Protection against selecting queue directories
 
-For date-stamped archives, design a separate retention process that accounts for:
+It does not automatically compress archived files.
 
-- Active files
-- File age
-- Archive naming
-- Compression
-- Retention requirements
-- Disk capacity
-- Recovery requirements
+### 8.5 Date-Stamped Retention Example
 
-Do not introduce overlapping rotation mechanisms.
+Perform a dry run:
 
-### 8.6 systemd Rotation Service
+```bash
+python3 retention/date-stamped/retention.py \
+    --root /data/syslog \
+    --days 14
+```
+
+The script prints matching files without deleting them.
+
+Only files matching this naming convention are eligible:
+
+```text
+YYYY-MM-DD.log
+```
+
+For example:
+
+```text
+2026-12-01.log
+2026-12-02.log
+2026-12-03.log
+```
+
+Files with different naming conventions are not selected.
+
+The script also checks modification time to avoid selecting recently modified files solely because their filenames contain old dates.
+
+### 8.6 Applying Date-Stamped Retention
+
+**Warning:** The following command deletes selected files.
+
+Run it only after validating the dry-run results and confirming that the files are not actively written.
+
+```bash
+python3 retention/date-stamped/retention.py \
+    --root /data/syslog \
+    --days 14 \
+    --apply
+```
+
+Before using `--apply`:
+
+1. Verify the archive directory.
+2. Confirm filename conventions.
+3. Review dry-run output.
+4. Confirm active archive files are excluded.
+5. Confirm retention requirements.
+6. Confirm backups or recovery procedures.
+7. Test on a non-production archive directory.
+
+The script is a reference implementation and has not been production-validated.
+
+### 8.7 Choosing an Archive Strategy
+
+| Requirement | Fixed-name rotation | Date-stamped retention |
+|---|---|---|
+| Active file named `current.log` | Recommended | Not applicable |
+| Files named `YYYY-MM-DD.log` | Not applicable | Recommended |
+| Hourly logrotate | Supported | Not included |
+| Archive compression | Supported | Not implemented |
+| Age-based deletion | Not the primary mechanism | Supported |
+| Dry-run validation | logrotate debug mode | Default behavior |
+| systemd scheduling | Reference timer available | Not included |
+| Persistent queue protection | Required | Required |
+
+Do not run both strategies against the same archive files.
+
+### 8.8 systemd Rotation Service
 
 The repository includes:
 
@@ -662,9 +736,9 @@ systemd/rsyslog-archive-rotate.service.example
 
 The service runs the configured logrotate policy.
 
-The example is not installed or enabled automatically.
+It is not installed or enabled automatically.
 
-### 8.7 systemd Rotation Timer
+### 8.9 systemd Rotation Timer
 
 The repository includes:
 
@@ -685,28 +759,37 @@ This schedules the rotation service hourly.
 
 It does not guarantee that every missed hourly rotation is replayed individually.
 
-Before enabling the timer, check for overlapping rotation schedules.
+Before enabling the timer, check for overlapping rotationon.sh
+scripts/check-archive-rotation-v2.sh
+```
 
-### 8.8 Rotation Monitoring
+The v2 script improves error visibility.
 
 Run:
 
 ```bash
-sudo bash scripts/check-archive-rotation.sh
+sudo bash scripts/check-archive-rotation-v2.sh
 ```
 
-The script inspects:
+Or specify the archive directory:
 
-- Archive filesystem usage
+```bash
+sudo bash scripts/check-archive-rotation-v2.sh /data/syslog
+```
+
+The script checks:
+
+- Archive directory availability
+- Filesystem usage
 - Archive directory size
-- Rotation timer state
-- Recent rotation service logs
+- Rotation timer information
+- Rotation service failure state
 
-It does not rotate files or restart services.
+The script does not modify archives or restart services.
 
-### 8.9 Validation
+### 8.11 Validation
 
-Before production deployment:
+Validate rsyslog configuration:
 
 ```bash
 sudo rsyslogd -N1
@@ -736,7 +819,7 @@ Debug mode does not perform rotation.
 
 A successful debug check does not prove that rsyslog will reopen active files correctly.
 
-### 8.10 Persistent Queue Protection
+### 8.12 Persistent Queue Protection
 
 The following directory must never be included in archive rotation or cleanup:
 
@@ -751,15 +834,19 @@ Do not:
 - Rotate queue files using logrotate
 - Compress queue files externally
 - Rename active queue files
-- Delete queue files licies to queue storage
+- Delete queue files during routine archive cleanup
+- Apply archive retention policies to queue storage
 
-### 8.11 Documentation
+### 8.13 Documentation
 
 See:
 
+- docs/archive-strategies.md
 - docs/hourly-log-rotation.md
 - docs/persistent-queues.md
 - docs/queue-recovery.md
+
+**Status:** v0.3.1 reference implementation. Production validation pending.
 
 ---
 
@@ -847,10 +934,10 @@ sudo journalctl -u rsyslog -n 100 --no-pager
 sudo bash scripts/check-queues.sh
 ```
 
-### Archive rotation inspection
+### Archive inspection
 
 ```bash
-sudo bash scripts/check-archive-rotation.sh
+sudo bash scripts/check-archive-rotation-v2.sh
 ```
 
 ### Rotation timer
@@ -895,6 +982,7 @@ Common issues include:
 - Active archive files not reopening after rotation
 - Overlapping logrotate schedules
 - Unexpected archive retention behavior
+- Date-stamped retention not selecting expected files
 
 See:
 
@@ -902,6 +990,7 @@ See:
 - docs/recovery.md
 - docs/queue-recovery.md
 - docs/hourly-log-rotation.md
+- docs/archive-strategies.md
 
 ---
 
@@ -914,14 +1003,15 @@ Before applying configuration changes:
 3. Identify existing forwarding actions.
 4. Confirm queue storage paths.
 5. Verify disk capacity.
-6. Confirm archive retention.
+6. Confirm archive retention requirements.
 7. Identify fixed-name versus date-stamped archive files.
-8. Review existing logrotate policies.
-9. Review existing systemd rotation timers.
-10. Review AMA and DCR configuration.
-11. Validate rsyslog syntax.
-12. Test in a non-production environment.
-13. Deploy during an approved maintenance window.
+8. Select the appropriate archive strategy.
+9. Review existing logrotate policies.
+10. Review existing systemd rotation timers.
+11. Review AMA and DCR configuration.
+12. Validate rsyslog syntax.
+13. Test in a non-production environment.
+14. Deploy during an approved maintenance window.
 
 ### Validation Checklist
 
@@ -939,18 +1029,17 @@ Before applying configuration changes:
 - [ ] Queue directory permissions are correct.
 - [ ] Queue monitoring is operational.
 - [ ] Queue recovery procedures are documented.
-- [ ] Queue files are excluded from archive rotation.
+- [ ] Queue files are excluded from archive rotation and retention.
 
-#### Hourly rotation
+#### Archive management
 
 - [ ] Archive filename format confirmed.
-- [ ] Hourly rotation policy reviewed.
+- [ ] Appropriate archive strategy selected.
 - [ ] Existing rotation schedules checked for duplication.
-- [ ] systemd service configuration validated.
-- [ ] systemd timer configuration validated.
-- [ ] Rotation debug test passes.
-- [ ] Active archive files reopen correctly after rotation.
-- [ ] Compression behavior validated.
+- [ ] Rotation or retention configuration reviewed.
+- [ ] Dry-run validation completed.
+- [ ] Active archive files protected.
+- [ ] Compression behavior validated where applicable.
 - [ ] Retention behavior validated.
 - [ ] Disk capacity remains within acceptable limits.
 - [ ] Rollback procedure tested.
@@ -1005,13 +1094,14 @@ These exclusions do not replace the requirement to review files before committin
 | Queue recovery documentation | Added |
 | Queue storage inspection | Added |
 | Queue capacity limits | Requires environment-specific sizing |
-| Hourly log rotation | Reference template added; production validation pending |
-| Hourly systemd service and timer | Reference templates added |
-| Archive compression | Included in hourly reference policy |
-| Archive retention | Example rotation count provided; environment-specific sizing required |
-| Archive rotation inspection | Added |
+| Fixed-name hourly log rotation | Reference template available |
+| Hourly systemd service and timer | Reference templates available |
+| Archive compression | Included in fixed-name rotation policy |
+| Date-stamped archive retention | Dry-run-first reference script added |
+| Standard archive strategies | Fixed-name and date-stamped references added |
+| Archive monitoring v2 | Added; production validation pending |
+| Archive retention | Environment-specific sizing required |
 | Daily rotation reference | Available for fixed filenames |
-| Date-stamped archive retention | Separate implementation required |
 | Microsoft Sentinel / AMA integration | Documentation and validation guidance |
 | Automated DCR deployment | Not implemented |
 | Customer-specific Vitasoy overlay | Sanitized examples only |
@@ -1029,12 +1119,13 @@ This project follows Semantic Versioning.
 |---|---|---|
 | v0.1.0 | Initial repository baseline | Released |
 | v0.2.0 | Persistent queue management and recovery | Pre-release published |
-| Unreleased | Hourly log rotation and retention reference implementation | Development |
+| v0.3.0 | Hourly log rotation and retention | Pre-release published |
+| Unreleased | Standard archive management and retention hardening | Development |
 
 The next proposed release is:
 
 ```text
-v0.3.0
+v0.3.1
 ```
 
 This version is not yet tagged or published.

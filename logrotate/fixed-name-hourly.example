@@ -1,0 +1,17 @@
+# OPT-IN fixed-name archive policy; customize paths and permissions.
+# Never point this at date-stamped files or /data/rsyslog-queue.
+/data/syslog/example/current.log {
+    hourly
+    rotate 168
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    dateformat -%Y%m%d%H%M%S
+    create 0640 syslog adm
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl kill -s HUP rsyslog.service
+    endscript
+}

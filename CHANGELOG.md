@@ -10,6 +10,35 @@ This project follows Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Standardized archive management guidance supporting fixed-name and date-stamped archives.
+- Fixed-name hourly logrotate reference template.
+- Date-stamped archive retention script with dry-run default.
+- Explicit `--apply` option for controlled date-stamped archive deletion.
+- Filename and modification-time validation for date-stamped retention.
+- Improved read-only archive monitoring script.
+- Archive strategy selection and operational safeguards documentation.
+
+### Changed
+- Updated README with standardized archive management architecture.
+- Expanded archive retention guidance to separate rotation from age-based deletion.
+- Improved archive monitoring error visibility.
+- Clarified persistent queue protection requirements.
+- Updated implementation status for the v0.3.1 development milestone.
+
+### Notes
+- v0.3.1 is a reference implementation and requires production validation.
+- Existing v0.3.0 rotation templates remain unchanged.
+- Date-stamped retention supports `YYYY-MM-DD.log` filenames.
+- Date-stamped retention does not automatically compress files.
+- Persistent queue storage must never be included in archive retention.
+- Vitasoy remains a sanitized reference deployment, not a required configuration.
+- The next proposed release is `v0.3.1`.
+
+---
+
+## [0.3.0] - 2026-12-26
+
+### Added
 - Opt-in hourly logrotate reference configuration for fixed-name device archives.
 - Dedicated systemd service for hourly archive rotation.
 - Dedicated systemd timer for hourly rotation scheduling.
@@ -23,12 +52,15 @@ This project follows Semantic Versioning.
 - Expanded deployment and validation checklists.
 
 ### Notes
+- Released as a GitHub pre-release.
 - Hourly rotation templates require production validation.
 - The supplied hourly logrotate policy applies to fixed-name archive files.
 - Date-stamped rsyslog archives require a separate retention implementation.
 - Persistent queue storage under `/data/rsyslog-queue` must remain excluded from archive rotation.
 - Archive retention settings require environment-specific capacity planning.
-- The next proposed release is `v0.3.0`.
+
+### Source Commit
+d28a65d
 
 ---
 
@@ -105,7 +137,8 @@ Development changes remain under `[Unreleased]` until a new version is tagged.
 
 | Version | Description | Status |
 |---------|-------------|--------|
-| Unreleased | Hourly log rotation and retention reference implementation | Development |
+| Unreleased | Standard archive management and retention hardening | Development |
+| v0.3.0 | Hourly log rotation and retention | Pre-release |
 | v0.2.0 | Persistent queue management and recovery | Pre-release |
 | v0.1.0 | Initial repository baseline | Released |
 
