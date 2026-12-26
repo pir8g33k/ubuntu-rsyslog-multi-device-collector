@@ -22,3 +22,4 @@ backups/
 
 # Generated release packages
 /*.zip
+__pycache__/
