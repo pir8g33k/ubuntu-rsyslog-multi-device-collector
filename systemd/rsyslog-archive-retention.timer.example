@@ -1,0 +1,13 @@
+# Review and copy to /etc/systemd/system/rsyslog-archive-retention.timer.
+# Does not run until explicitly enabled by an operator.
+[Unit]
+Description=Daily dry-run review of rsyslog archive retention
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=15m
+Unit=rsyslog-archive-retention.service
+
+[Install]
+WantedBy=timers.target

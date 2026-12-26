@@ -1,0 +1,20 @@
+# Copy to /etc/systemd/system/rsyslog-archive-retention.service only after review.
+# DRY RUN ONLY: no --apply argument is supplied.
+[Unit]
+Description=Review date-stamped rsyslog archives eligible for retention
+Documentation=man:systemd.service(5)
+RequiresMountsFor=/data/syslog/by-source
+ConditionPathIsDirectory=/data/syslog/by-source
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /opt/ubuntu-rsyslog-sentinel-collector/retention/date-stamped/retention.py --root /data/syslog/by-source --days 14
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/data/syslog/by-source
+StandardOutput=journal
+StandardError=journal
