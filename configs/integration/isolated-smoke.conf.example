@@ -2,7 +2,6 @@
 # Use only with a dedicated rsyslogd instance in a disposable Ubuntu environment.
 global(workDirectory="/tmp/rsyslog-smoke-work")
 module(load="imtcp")
-module(load="omfile")
 template(name="SmokeLine" type="string" string="%msg%\n")
 ruleset(name="smoke_rules") {
     action(type="omfile" file="/tmp/rsyslog-smoke.log" template="SmokeLine")
