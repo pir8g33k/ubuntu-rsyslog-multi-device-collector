@@ -57,6 +57,7 @@ jobs:
         run: |
           python3 -m py_compile retention/date-stamped/retention.py
           python3 -m py_compile scripts/test-functional-rsyslog.py
+          python3 -m py_compile tests/integration/test_queue_recovery.py
 
       # v0.6.0: Corrected logrotate validation
       - name: Validate logrotate examples (dry run)
@@ -138,6 +139,12 @@ jobs:
       - name: Functional rsyslog smoke test
         run: |
           sudo python3 scripts/test-functional-rsyslog.py
+
+      # v0.7.0: Functional receiver outage and queue recovery
+      - name: Functional queue recovery test
+        timeout-minutes: 3
+        run: |
+          sudo python3 tests/integration/test_queue_recovery.py
 
       # Detect potentially sensitive tracked files
       - name: Check for common secret file types
