@@ -2,7 +2,7 @@
 
 **Repository:** [pir8g33k/ubuntu-rsyslog-sentinel-collector](https://github.com/pir8g33k/ubuntu-rsyslog-sentinel-collector)
 
-> Production-oriented Ubuntu rsyslog reference configurations for collecting FortiGate, WatchGuard, VMware ESXi, and vCenter logs, featuring local archiving, persistent queues, standardized archive retention, hourly log rotation, and Microsoft Sentinel integration.
+> Production-oriented Ubuntu rsyslog reference configurations for collecting FortiGate, WatchGuard, VMware ESXi, and vCenter logs, featuring local archiving, persistent queues, standardized archive retention, hourly log rotation, automated validation, and Microsoft Sentinel integration.
 
 ## Overview
 
@@ -23,10 +23,17 @@ The repository focuses on:
 - Microsoft Sentinel integration
 - Troubleshooting and recovery
 - Configuration backup and validation
+- Automated GitHub Actions validation
+- Bash and Python code quality checks
+- Automated retention unit testing
+- Logrotate configuration validation
+- Repository security checks
 
 **Important:** This repository contains sanitized reference configurations. It is not a verified export of a production collector.
 
 Features must be validated against the target Ubuntu environment before production deployment.
+
+Vitasoy is included as a sanitized historical deployment reference. The generic collector architecture is not dependent on Vitasoy-specific configurations.
 
 ---
 
@@ -64,6 +71,12 @@ Actual transport protocols and log formats depend on the source device configura
 - Configuration backup
 - Microsoft Sentinel ingestion troubleshooting
 - Recovery and rollback documentation
+- GitHub Actions automated validation
+- Bash syntax and ShellCheck validation
+- Python syntax validation
+- Python retention unit testing
+- Logrotate debug-mode validation
+- Basic sensitive filename detection
 
 ### Out of scope
 
@@ -78,6 +91,9 @@ The repository does not automatically:
 - Determine FortiGate HA active/standby roles
 - Manage customer infrastructure
 - Guarantee end-to-end log delivery
+- Perform complete production integration testing
+- Guarantee safe retention during concurrent writes
+- Perform comprehensive secret scanning
 
 ---
 
@@ -90,6 +106,10 @@ ubuntu-rsyslog-sentinel-collector/
 |-- CHANGELOG.md
 |-- .gitignore
 |-- .gitattributes
+|
+|-- .github/
+|   `-- workflows/
+|       `-- validate.yml
 |
 |-- configs/
 |   |-- rsyslog.conf
@@ -122,6 +142,9 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- rsyslog-archive-rotate.service.example
 |   `-- rsyslog-archive-rotate.timer.example
 |
+|-- tests/
+|   `-- test_retention.py
+|
 |-- docs/
 |   |-- installation.md
 |   |-- troubleshooting.md
@@ -129,7 +152,8 @@ ubuntu-rsyslog-sentinel-collector/
 |   |-- persistent-queues.md
 |   |-- queue-recovery.md
 |   |-- hourly-log-rotation.md
-|   `-- archive-strategies.md
+|   |-- archive-strategies.md
+|   `-- ci-validation.md
 |
 `-- customers/
     `-- vitasoy/
@@ -160,53 +184,52 @@ Linux Servers
         | Syslog / CEF
         | UDP/TCP 514
         v
-+-----------------------------------+
-| Ubuntu rsyslog Collector          |
-|                                   |
-| Remote Syslog Listeners           |
-|             |                     |
-|             v                     |
-| Device Routing Rules              |
-|             |                     |
-|       +-----+------+              |
-|       |            |              |
-|       v            v              |
-| +-----------+  +--------------+   |
-| | Local Log |  | Persistent   |   |
-| | Archives  |  | Forwarding   |   |
-| |           |  | Queue        |   |
-| | /data/    |  | /data/       |   |
-| | syslog/   |  | rsyslog-     |   |
-| |           |  | queue/       |   |
-| +-----------+  +--------------+   |
-|       |               |           |
-|       v               |           |
-| Archive Management    |           |
-|       |               |           |
-| +-----+------------+  |           |
-| |                  |  |           |
-| v                  v  |           |
-| Fixed-name     Date-stamped       |
-| logrotate      retention          |
-|                                   |
-+-----------------------+-----------+
-                        |
-                        | TCP forwarding
-                        v
-                Azure Monitor Agent
-                        |
-                        v
-                Data Collection Rules
-                        |
-                +-------+-------+
-                |               |
-                v               v
-        CommonSecurityLog     Syslog
-                |               |
-                +-------+-------+
-                        |
-                        v
-                Microsoft Sentinel
++-------------------------------------+
+| Ubuntu rsyslog Collector            |
+|                                     |
+| Remote Syslog Listeners             |
+|               |                     |
+|               v                     |
+| Device Routing Rules                |
+|               |                     |
+|       +-------+--------+            |
+|       |                |            |
+|       v                v            |
+| +-------------+  +----------------+ |
+| | Local Log   |  | Persistent     | |
+| | Archives    |  | Forwarding     | |
+| |             |  | Queue          | |
+| | /data/      |  | /data/         | |
+| | syslog/     |  | rsyslog-queue/ | |
+| +-------------+  +----------------+ |
+|       |                |            |
+|       v                |            |
+| Archive Management     |            |
+|       |                |            |
+|  +----+---------+      |            |
+|  |              |      |            |
+|  v              v      |            |
+| Fixed-name  Date-stamped            |
+| logrotate   retention               |
+|                      |              |
++----------------------+--------------+
+                       |
+                       | TCP forwarding
+                       v
+               Azure Monitor Agent
+                       |
+                       v
+               Data Collection Rules
+                       |
+                +------+------+
+                |             |
+                v             v
+        CommonSecurityLog   Syslog
+                |             |
+                +------+------+
+                       |
+                       v
+               Microsoft Sentinel
 ```
 
 ### Architecture principles
@@ -220,6 +243,7 @@ Linux Servers
 7. Keep archive management separate from persistent queues.
 8. Monitor archive growth, queue growth, and disk capacity.
 9. Validate Microsoft Sentinel ingestion independently.
+10. Validate repository changes through automated CI checks.
 
 **Important:** Archive rotation and retention processes must never modify or delete files inside `/data/rsyslog-queue`.
 
@@ -661,9 +685,7 @@ It does not automatically compress archived files.
 Perform a dry run:
 
 ```bash
-python3 retention/date-stamped/retention.py \
-    --root /data/syslog \
-    --days 14
+python3 retention/dates 14
 ```
 
 The script prints matching files without deleting them.
@@ -759,7 +781,14 @@ This schedules the rotation service hourly.
 
 It does not guarantee that every missed hourly rotation is replayed individually.
 
-Before enabling the timer, check for overlapping rotationon.sh
+Before enabling the timer, check for overlapping rotation schedules.
+
+### 8.10 Rotation Monitoring
+
+The repository includes:
+
+```text
+scripts/check-archive-rotation.sh
 scripts/check-archive-rotation-v2.sh
 ```
 
@@ -1054,7 +1083,235 @@ Before applying configuration changes:
 
 ---
 
-## 13. Security and Contribution Policy
+## 13. Automated Validation and Testing
+
+### 13.1 Overview
+
+Starting with the v0.4.0 development milestone, the repository includes a GitHub Actions workflow for automated validation.
+
+The workflow is intended to detect configuration, scripting, and repository-quality issues before changes are released.
+
+Workflow file:
+
+```text
+.github/workflows/validate.yml
+```
+
+The workflow is configured to run on:
+
+- GitHub pushes
+- Pull requests
+
+The reference runner is Ubuntu 24.04.
+
+**Status:** Development candidate. GitHub Actions execution and results have not yet been verified.
+
+### 13.2 CI Validation Architecture
+
+```text
+Git Push / Pull Request
+          |
+          v
+   GitHub Actions
+          |
+          v
+   Ubuntu 24.04 Runner
+          |
+          +------------------------+
+          |                        |
+          v                        v
+   Bash Validation           Python Validation
+          |                        |
+          v                        v
+   bash -n                  Syntax Validation
+   ShellCheck               Retention Unit Tests
+          |                        |
+          +-----------+------------+
+                      |
+                      v
+             Logrotate Validation
+                      |
+                      v
+              Repository Checks
+                      |
+                      v
+               CI Job Result
+```
+
+A successful CI run indicates that the configured automated checks passed.
+
+It does not establish that the collector is production-ready.
+
+### 13.3 Automated Validation Checks
+
+| Check | Tool | Purpose |
+|---|---|---|
+| Bash syntax | bash | Detect shell syntax errors |
+| Shell scripting quality | ShellCheck | Identify shell scripting issues |
+| Python syntax | Python | Detect syntax errors |
+| Python unit tests | unittest | Validate retention safeguards |
+| Logrotate validation | logrotate debug mode | Check reference policy parsing |
+| Sensitive filename detection | Git and grep | Detect selected potentially sensitive tracked filenames |
+
+### 13.4 Bash Syntax Validation
+
+The workflow checks shell scripts using:
+
+```bash
+bash -n
+```
+
+Local validation:
+
+```bash
+find scripts -type f -name '*.sh' -exec bash -n {} \;
+```
+
+This identifies syntax errors without executing the scripts.
+
+### 13.5 ShellCheck Validation
+
+ShellCheck performs static analysis of Bash scripts.
+
+It can identify issues such as:
+
+- Incorrect variable quoting
+- Potential word splitting
+- Unintended glob expansion
+- Suspicious shell constructs
+- Unused variables
+- Common scripting mistakes
+
+Example:
+
+```bash
+shellcheck -S warning scripts/*.sh
+```
+
+ShellCheck findings must be reviewed before merging changes.
+
+### 13.6 Python Syntax Validation
+
+The workflow validates the date-stamped retention script:
+
+```bash
+python3 -m py_compile retention/date-stamped/retention.py
+```
+
+This checks Python syntax without running archive deletion.
+
+### 13.7 Python Retention Unit Tests
+
+The repository includes:
+
+```text
+tests/test_retention.py
+```
+
+The unit tests cover:
+
+1. Dry-run preservation of eligible old files.
+2. Controlled deletion of matching files in temporary test directories.
+3. Protection of recently modified files.
+4. Refusal to operate on queue directories.
+
+Run locally:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The tests use temporary synthetic files.
+
+They do not operate on production archive directories.
+
+### 13.8 Logrotate Configuration Validation
+
+The workflow checks logrotate reference configurations using debug mode.
+
+Example:
+
+```bash
+sudo logrotate --debug \
+    -s /tmp/ci-logrotate.status \
+    logrotate/fixed-name-hourly.example
+```
+
+Debug mode evaluates the policy without performing rotation.
+
+**Important:** A successful debug check does not prove that rsyslog will reopen active archive files correctly after rotation.
+
+Actual rotation behavior must be tested separately.
+
+### 13.9 Repository Security Checks
+
+The workflow includes a basic check for potentially sensitive tracked filenames.
+
+Examples include:
+
+- `.env`
+- `.key`
+- `.pem`
+- `.p12`
+- `.pfx`
+- `.pcap`
+- `.log`
+
+This helps identify accidentally committed sensitive file types.
+
+However, filename checks do not detect all secrets.
+
+Additional secret scanning and manual review remain necessary.
+
+### 13.10 CI Limitations
+
+The current CI implementation does not:
+
+- Deploy rsyslog
+- Install Azure Monitor Agent
+- Create Data Collection Rules
+- Restart production services
+- Perform complete rsyslog integration testing
+- Verify real device log ingestion
+- Validate active archive file reopening
+- Test retention against concurrent production writes
+- Guarantee persistent queue recovery
+- Verify Microsoft Sentinel ingestion
+- Perform comprehensive secret scanning
+
+These limitations must remain documented until additional tests are implemented.
+
+### 13.11 CI Validation Checklist
+
+Before releasing v0.4.0:
+
+- [ ] GitHub Actions workflow is recognized by GitHub.
+- [ ] Workflow starts successfully.
+- [ ] Ubuntu runner dependencies install successfully.
+- [ ] Bash syntax checks pass.
+- [ ] ShellCheck checks pass.
+- [ ] Python syntax validation passes.
+- [ ] Python retention unit tests pass.
+- [ ] Logrotate debug checks pass.
+- [ ] Sensitive filename checks pass.
+- [ ] No unexpected repository files are included.
+- [ ] CI logs reviewed for errors and warnings.
+- [ ] README and CHANGELOG updated.
+- [ ] Release package contents verified.
+
+### 13.12 CI Documentation
+
+See:
+
+- docs/ci-validation.md
+- tests/test_retention.py
+- .github/workflows/validate.yml
+
+**Release status:** v0.4.0 is not yet tagged or published.
+
+---
+
+## 14. Security and Contribution Policy
 
 Never commit:
 
@@ -1084,7 +1341,7 @@ These exclusions do not replace the requirement to review files before committin
 
 ---
 
-## 14. Implementation Status
+## 15. Implementation Status
 
 | Capability | Current state |
 |---|---|
@@ -1102,6 +1359,14 @@ These exclusions do not replace the requirement to review files before committin
 | Archive monitoring v2 | Added; production validation pending |
 | Archive retention | Environment-specific sizing required |
 | Daily rotation reference | Available for fixed filenames |
+| GitHub Actions CI | v0.4.0 candidate; execution pending |
+| Bash syntax validation | Configured in CI |
+| ShellCheck validation | Configured in CI |
+| Python syntax validation | Configured in CI |
+| Python retention unit tests | Added; CI results pending |
+| Logrotate debug validation | Configured in CI |
+| Basic sensitive filename checks | Configured in CI |
+| Full rsyslog integration tests | Not implemented |
 | Microsoft Sentinel / AMA integration | Documentation and validation guidance |
 | Automated DCR deployment | Not implemented |
 | Customer-specific Vitasoy overlay | Sanitized examples only |
@@ -1109,7 +1374,7 @@ These exclusions do not replace the requirement to review files before committin
 
 ---
 
-## 15. Versioning and Changelog
+## 16. Versioning and Changelog
 
 This project follows Semantic Versioning.
 
@@ -1120,12 +1385,13 @@ This project follows Semantic Versioning.
 | v0.1.0 | Initial repository baseline | Released |
 | v0.2.0 | Persistent queue management and recovery | Pre-release published |
 | v0.3.0 | Hourly log rotation and retention | Pre-release published |
-| Unreleased | Standard archive management and retention hardening | Development |
+| v0.3.1 | Standard archive management and retention hardening | Pre-release published |
+| Unreleased | Automated validation and testing | Development |
 
 The next proposed release is:
 
 ```text
-v0.3.1
+v0.4.0
 ```
 
 This version is not yet tagged or published.
@@ -1142,14 +1408,17 @@ Changes follow this process:
 4. Document
 5. Commit
 6. Push
-7. Tag
-8. Release
+7. Review CI results
+8. Tag
+9. Release
+10. Package
+11. Verify published assets
 
 Production configuration changes require separate validation and approval.
 
 ---
 
-## 16. References
+## 17. References
 
 ### Rsyslog
 
@@ -1164,7 +1433,7 @@ Production configuration changes require separate validation and approval.
 
 ---
 
-## 17. License
+## 18. License
 
 No license is granted by default.
 

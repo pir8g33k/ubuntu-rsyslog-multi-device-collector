@@ -1,0 +1,32 @@
+name: Validate reference collector
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validators
+        run: sudo apt-get update && sudo apt-get install -y rsyslog logrotate shellcheck
+      - name: Bash syntax and ShellCheck
+        run: |
+          find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          shellcheck -S warning scripts/*.sh
+      - name: Python unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Python syntax
+        run: python3 -m py_compile retention/date-stamped/retention.py
+      - name: Validate logrotate examples (dry run)
+        run: |
+          for f in logrotate/*.example; do
+            echo "Checking $f"
+            sudo logrotate --debug -s /tmp/ci-logrotate.status "$f"
+          done
+      - name: Check for common secret file types
+        run: |
+          if git ls-files | grep -Ei '(^|/)(\.env|id_rsa|.*\.(pem|key|p12|pfx|pcap|log))$'; then
+            echo 'Potential sensitive file tracked' >&2; exit 1
+          fi
