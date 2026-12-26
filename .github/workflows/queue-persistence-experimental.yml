@@ -1,0 +1,39 @@
+name: Experimental queue persistence
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  queue-persistence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install rsyslog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rsyslog
+
+      - name: Validate Python syntax
+        run: |
+          python3 -m py_compile tests/integration/test_queue_recovery.py
+          python3 -m py_compile tests/integration/test_queue_persistence.py
+
+      - name: Run experimental persistence test
+        run: |
+          sudo python3 tests/integration/test_queue_persistence.py
+
+      - name: Upload diagnostic artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: queue-persistence-diagnostics
+          path: |
+            /var/log/queue-persistence-functional-ci.stderr.log
+          if-no-files-found: warn
