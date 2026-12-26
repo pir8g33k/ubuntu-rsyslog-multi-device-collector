@@ -23,8 +23,8 @@ SOURCE = Path('configs/integration/queue-recovery/queue-recovery.conf.example')
 CONFIG = Path('/etc/rsyslog.d/queue-persistence-functional-ci.conf')
 WORK = Path('/var/spool/rsyslog/functional-queue-ci')
 ERR = Path('/var/log/queue-persistence-functional-ci.stderr.log')
-INPUT_PORT = 15515
-OUTPUT_PORT = 15516
+INPUT_PORT = 15517
+OUTPUT_PORT = 15518
 
 
 def wait_for(condition, seconds, proc=None):
@@ -77,7 +77,12 @@ def main():
 
     try:
         WORK.mkdir(mode=0o700, parents=True)
-        shutil.copyfile(SOURCE, CONFIG)
+        config_text = SOURCE.read_text(encoding='utf-8')
+        assert config_text.count('port="15515"') == 1
+        assert config_text.count('port="15516"') == 1
+        config_text = config_text.replace('port="15515"', 'port="15517"')
+        config_text = config_text.replace('port="15516"', 'port="15518"')
+        CONFIG.write_text(config_text, encoding='utf-8')
         CONFIG.chmod(0o644)
         check = subprocess.run(['rsyslogd', '-N1', '-f', str(CONFIG)],
                                capture_output=True, text=True)
