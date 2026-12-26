@@ -108,8 +108,13 @@ def main():
             print(f'DIAGNOSTIC: Queue file {queue_file.name}, size={queue_file.stat().st_size} bytes', flush=True)
 
         receiver, receiver_thread = start_receiver(collected, lock)
+        print(f'DIAGNOSTIC: Receiver started on 127.0.0.1:{OUTPUT_PORT}', flush=True)
         proc = launch()
         wait_for(input_ready, 10, proc)
+        print(f'DIAGNOSTIC: Rsyslog restarted, PID={proc.pid}', flush=True)
+        print('DIAGNOSTIC: Queue files after restart: ' + str([
+            (p.name, p.stat().st_size) for p in WORK.glob('device-to-ama-test*')
+        ]), flush=True)
         try:
             wait_for(lambda: set(tokens).issubset(counts()), args.timeout, proc)
         except TimeoutError:
