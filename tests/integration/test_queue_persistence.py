@@ -103,12 +103,23 @@ def main():
         queue_files = [p for p in WORK.glob('device-to-ama-test*') if p.is_file() and p.stat().st_size > 0]
         if not queue_files:
             raise RuntimeError('no non-empty queue files found after graceful shutdown')
-        print('PASS: non-empty queue files exist after graceful shutdown')
+        print('PASS: non-empty queue files exist after graceful shutdown', flush=True)
+        for queue_file in queue_files:
+            print(f'DIAGNOSTIC: Queue file {queue_file.name}, size={queue_file.stat().st_size} bytes', flush=True)
 
         receiver, receiver_thread = start_receiver(collected, lock)
         proc = launch()
         wait_for(input_ready, 10, proc)
-        wait_for(lambda: set(tokens).issubset(counts()), args.timeout, proc)
+        try:
+            wait_for(lambda: set(tokens).issubset(counts()), args.timeout, proc)
+        except TimeoutError:
+            observed = counts()
+            missing = sorted(set(tokens) - set(observed))
+            duplicates = {token: count for token, count in observed.items() if count > 1}
+            print(f'DIAGNOSTIC: Received {len(set(observed))}/{len(tokens)} unique events', flush=True)
+            print(f'DIAGNOSTIC: Missing IDs: {missing}', flush=True)
+            print(f'DIAGNOSTIC: Duplicate IDs: {duplicates}', flush=True)
+            raise
         time.sleep(0.75)
         observed = counts()
         if set(observed) != set(tokens) or any(observed[t] != 1 for t in tokens):
