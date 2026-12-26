@@ -15,3 +15,6 @@ backups/
 *.pem
 .env
 *.local
+
+# Local update packages (excluded from Git)
+/Update/
