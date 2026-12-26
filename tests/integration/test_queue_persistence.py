@@ -104,6 +104,15 @@ def main():
         if not queue_files:
             raise RuntimeError('no non-empty queue files found after graceful shutdown')
         print('PASS: non-empty queue files exist after graceful shutdown', flush=True)
+        # Read-only diagnostic: binary queue format may not expose literal message IDs.
+        for queue_file in queue_files:
+            data = queue_file.read_bytes()
+            present = [token for token in tokens if token.encode('ascii') in data]
+            print(
+                f'DIAGNOSTIC: {queue_file.name}: '
+                f'{len(present)}/{len(tokens)} expected IDs found in raw bytes',
+                flush=True,
+            )
         for queue_file in queue_files:
             print(f'DIAGNOSTIC: Queue file {queue_file.name}, size={queue_file.stat().st_size} bytes', flush=True)
 
