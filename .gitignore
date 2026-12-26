@@ -7,6 +7,7 @@ customers/**
 !customers/vitasoy/rsyslog.d/*.example
 !customers/vitasoy/monitoring/
 !customers/vitasoy/monitoring/*.example
+
 exports/
 backups/
 *.log
@@ -18,3 +19,6 @@ backups/
 
 # Local update packages (excluded from Git)
 /Update/
+
+# Generated release packages
+/*.zip
