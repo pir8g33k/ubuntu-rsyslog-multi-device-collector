@@ -9,9 +9,37 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
-- Broader queue recovery, archive rotation lifecycle, AMA/Sentinel acceptance, and production validation remain pending.
+- Crash recovery, forced disk spill, archive rotation lifecycle, AMA/Sentinel acceptance, and production validation remain pending.
 
-## [0.6.0] - 2026-12-26 (release candidate; not yet tagged)
+## [0.7.0] - 2026-12-27 (development; not yet tagged or released)
+
+### Added
+- Automated receiver-outage recovery test (`tests/integration/test_queue_recovery.py`) using 3 baseline and 7 outage messages.
+- Experimental graceful-restart persistence test (`tests/integration/test_queue_persistence.py`).
+- Queue-recovery fixture (`configs/integration/queue-recovery/queue-recovery.conf.example`).
+- Manually triggered workflow (`.github/workflows/queue-persistence-experimental.yml`) isolated from required `validate.yml` checks.
+- Queue-file inspection, receiver-readiness checks, and duplicate-event assertions.
+
+### Fixed
+- Corrected the persistence test receiver port mismatch: imported recovery helper listened on `15516` while the persistence fixture forwarded to `15518`.
+- The persistence test now binds its receiver explicitly to `127.0.0.1:15518` and keeps it running until rsyslog stops.
+- Removed experimental persistence runtime execution from required main CI while retaining syntax validation.
+
+### Validation
+- Receiver outage recovery: run `51972828911` passed, with 3 baseline and 7 outage events, all 10 received once.
+- Main validation workflow: run `51977250794` passed with experimental persistence execution isolated.
+- Experimental persistence: run `51982110656` passed after the receiver-port fix.
+- After graceful shutdown, saved queue files were `device-to-ama-test.00000001` (6,080 bytes; all 10 synthetic IDs visible) and `device-to-ama-test.qi` (578 bytes; no synthetic IDs visible in raw bytes).
+- Receiver readiness confirmed on `127.0.0.1:15518`; rsyslog restarted; all 10 queued events replayed exactly once.
+
+### Limitations
+- This demonstrates synthetic graceful-shutdown/restart recovery on an ephemeral Ubuntu CI runner, not crash durability.
+- Forced disk spill, sustained load, production queue sizing, archive rotation lifecycle, AMA forwarding, Sentinel ingestion, and production acceptance remain untested.
+- No v0.7.0 tag or release has been confirmed.
+
+---
+
+## [0.6.0] - 2026-12-26 (GitHub pre-release)
 
 ### Added
 - Automated functional localhost TCP Syslog smoke test in `scripts/test-functional-rsyslog.py`.
@@ -32,7 +60,7 @@ This project follows Semantic Versioning.
 
 ### Limitations
 - Persistent queue recovery, real rotation/reopening, AMA forwarding, Sentinel ingestion, and production acceptance remain untested.
-- v0.6.0 has not yet been tagged or published.
+- v0.6.0 was subsequently tagged and published as a GitHub pre-release.
 
 ## [0.5.0] - 2026-12-26
 
@@ -398,7 +426,8 @@ Development changes remain under `[Unreleased]` until a new version is tagged.
 | Version | Description | Status |
 |---|---|---|
 | Unreleased | Further integration and production acceptance | Development |
-| v0.6.0 | Functional localhost TCP-to-archive smoke test | Release candidate |
+| v0.7.0 | Receiver-outage recovery and experimental graceful-restart persistence | Development |
+| v0.6.0 | Functional localhost TCP-to-archive smoke test | Pre-release |
 | v0.5.0 | Integration validation and production readiness reference | Pre-release |
 | v0.4.0 | Automated validation and testing | Pre-release |
 | v0.3.1 | Standard archive management and retention hardening | Pre-release |
