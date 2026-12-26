@@ -1,0 +1,5 @@
+# Remote UDP/TCP syslog; firewall restrict source IPs to approved devices.
+module(load="imudp")
+module(load="imtcp")
+input(type="imudp" port="514" ruleset="remoteDevices")
+input(type="imtcp" port="514" ruleset="remoteDevices")

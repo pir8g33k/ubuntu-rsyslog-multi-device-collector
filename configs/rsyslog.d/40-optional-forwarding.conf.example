@@ -1,0 +1,8 @@
+# OPTIONAL generic upstream syslog forwarding. Disabled until destination approved.
+# Add INSIDE remoteDevices ruleset in 30-device-routing.conf, not as a global rule.
+# action(type="omfwd" target="192.0.2.10" port="6514" protocol="tcp"
+#   StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="x509/name"
+#   StreamDriverPermittedPeers="approved.example.invalid"
+#   action.resumeRetryCount="-1"
+#   queue.type="LinkedList" queue.filename="upstream" queue.saveOnShutdown="on")
+# TLS certificate trust configuration must be completed before enabling.

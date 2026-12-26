@@ -1,0 +1,12 @@
+# Use ONLY if writing to fixed filenames such as /var/log/remote/*/current.log.
+# The daily date-based archive template in this repository does not need this rule.
+/var/log/remote/*/current.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    su syslog adm
+}

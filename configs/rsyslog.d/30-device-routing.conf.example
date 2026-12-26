@@ -1,0 +1,9 @@
+# Load AFTER listener and BEFORE any catch-all forwarding rules.
+# Templates use sanitized source hostnames; replace with verified identifiers.
+template(name="DeviceArchive" type="string" string="/var/log/remote/%HOSTNAME%/%$YEAR%-%$MONTH%-%$DAY%.log")
+ruleset(name="remoteDevices") {
+    # All remote messages archived locally; use logrotate only for fixed filenames.
+    action(type="omfile" dynaFile="DeviceArchive" createDirs="on" dirCreateMode="0750" fileCreateMode="0640")
+    # No stop here: additional forwarding actions may be added after explicit review.
+    # Do not assume local archive alone forwards data to Microsoft Sentinel.
+}

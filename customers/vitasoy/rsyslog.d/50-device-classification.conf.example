@@ -1,0 +1,9 @@
+# Illustrative classification only; not deployed by default.
+# Insert inside the remoteDevices ruleset BEFORE archive/forwarding actions if needed.
+# if ($hostname startswith "fw-example-") then {
+#     # Example FortiGate source; validate observed $hostname and message fields.
+# }
+# if ($hostname startswith "esxi-example-") then {
+#     # Example VMware ESXi source.
+# }
+# WatchGuard and vCenter require their own verified hostname patterns.

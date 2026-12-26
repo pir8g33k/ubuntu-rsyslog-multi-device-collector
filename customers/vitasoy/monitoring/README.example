@@ -1,0 +1,1 @@
+Check both FortiGate HA members separately; do not infer active/standby from names. Verify rsyslog receive counters, local archives, AMA service status, and Sentinel ingestion independently. Never restart AMA automatically during an ingestion-cap incident.

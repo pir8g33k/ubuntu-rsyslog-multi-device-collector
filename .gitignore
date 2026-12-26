@@ -1,0 +1,17 @@
+# Never commit live collector exports or customer-specific configuration
+customers/**
+!customers/
+!customers/vitasoy/
+!customers/vitasoy/README.md
+!customers/vitasoy/rsyslog.d/
+!customers/vitasoy/rsyslog.d/*.example
+!customers/vitasoy/monitoring/
+!customers/vitasoy/monitoring/*.example
+exports/
+backups/
+*.log
+*.pcap
+*.key
+*.pem
+.env
+*.local
