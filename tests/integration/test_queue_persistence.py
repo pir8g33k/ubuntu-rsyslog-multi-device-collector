@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Disposable Ubuntu CI test: graceful rsyslog queue save and restart replay.
+"""Disposable Ubuntu CI: graceful rsyslog queue save and restart replay.
 
-Run only on an ephemeral Ubuntu runner as root. Does not test crash durability,
+Run as root on an ephemeral Ubuntu runner only. Does not test crash durability,
 forced disk spill under load, AMA, or Sentinel.
 """
 import argparse
@@ -17,7 +17,7 @@ import threading
 import time
 import uuid
 
-from test_queue_recovery import Receiver, start_receiver, stop_receiver
+from test_queue_recovery import Receiver, stop_receiver
 
 SOURCE = Path('configs/integration/queue-recovery/queue-recovery.conf.example')
 CONFIG = Path('/etc/rsyslog.d/queue-persistence-functional-ci.conf')
@@ -68,9 +68,9 @@ def main():
         return subprocess.Popen(['rsyslogd', '-n', '-f', str(CONFIG), '-i', 'NONE'],
                                 stdout=subprocess.DEVNULL, stderr=errfile)
 
-    def input_ready():
+    def port_ready(port):
         try:
-            with socket.create_connection(('127.0.0.1', INPUT_PORT), timeout=0.3):
+            with socket.create_connection(('127.0.0.1', port), timeout=0.3):
                 return True
         except OSError:
             return False
@@ -89,37 +89,40 @@ def main():
         if check.returncode:
             raise RuntimeError('config syntax failure: ' + check.stdout + check.stderr)
         errfile = ERR.open('wb')
+
         # Receiver deliberately unavailable: pending messages must remain queued.
         proc = launch()
-        wait_for(input_ready, 10, proc)
+        wait_for(lambda: port_ready(INPUT_PORT), 10, proc)
         for token in tokens:
             payload = f'<134>1 2026-12-26T00:00:00Z ci-host persistence - - - {token}\n'
             with socket.create_connection(('127.0.0.1', INPUT_PORT), timeout=3) as conn:
                 conn.sendall(payload.encode('ascii'))
         time.sleep(2)
-        proc.terminate()  # SIGTERM, graceful shutdown, not SIGKILL
+        proc.terminate()  # SIGTERM, not SIGKILL
         proc.wait(timeout=20)
         proc = None
-        queue_files = [p for p in WORK.glob('device-to-ama-test*') if p.is_file() and p.stat().st_size > 0]
+        queue_files = [p for p in WORK.glob('device-to-ama-test*')
+                       if p.is_file() and p.stat().st_size > 0]
         if not queue_files:
             raise RuntimeError('no non-empty queue files found after graceful shutdown')
         print('PASS: non-empty queue files exist after graceful shutdown', flush=True)
-        # Read-only diagnostic: binary queue format may not expose literal message IDs.
         for queue_file in queue_files:
             data = queue_file.read_bytes()
             present = [token for token in tokens if token.encode('ascii') in data]
-            print(
-                f'DIAGNOSTIC: {queue_file.name}: '
-                f'{len(present)}/{len(tokens)} expected IDs found in raw bytes',
-                flush=True,
-            )
-        for queue_file in queue_files:
-            print(f'DIAGNOSTIC: Queue file {queue_file.name}, size={queue_file.stat().st_size} bytes', flush=True)
+            print(f'DIAGNOSTIC: {queue_file.name}: '
+                  f'{len(present)}/{len(tokens)} expected IDs found in raw bytes', flush=True)
+            print(f'DIAGNOSTIC: Queue file {queue_file.name}, '
+                  f'size={queue_file.stat().st_size} bytes', flush=True)
 
-        receiver, receiver_thread = start_receiver(collected, lock)
-        print(f'DIAGNOSTIC: Receiver started on 127.0.0.1:{OUTPUT_PORT}', flush=True)
+        # Receiver must bind to the persistence test's OUTPUT_PORT (15518).
+        # Imported start_receiver() instead binds to the recovery test's 15516.
+        receiver = Receiver(('127.0.0.1', OUTPUT_PORT), collected, lock)
+        receiver_thread = threading.Thread(target=receiver.serve_forever, daemon=True)
+        receiver_thread.start()
+        wait_for(lambda: port_ready(OUTPUT_PORT), 10)
+        print(f'DIAGNOSTIC: Receiver ready on 127.0.0.1:{OUTPUT_PORT}', flush=True)
         proc = launch()
-        wait_for(input_ready, 10, proc)
+        wait_for(lambda: port_ready(INPUT_PORT), 10, proc)
         print(f'DIAGNOSTIC: Rsyslog restarted, PID={proc.pid}', flush=True)
         print('DIAGNOSTIC: Queue files after restart: ' + str([
             (p.name, p.stat().st_size) for p in WORK.glob('device-to-ama-test*')
@@ -138,11 +141,10 @@ def main():
         observed = counts()
         if set(observed) != set(tokens) or any(observed[t] != 1 for t in tokens):
             raise RuntimeError(f'missing or duplicate events after restart: {observed}')
-        print('PASS: all 10 queued events replayed exactly once after restart')
-        print('NOTE: graceful shutdown persistence only; crash recovery and forced disk spill untested')
+        print('PASS: all 10 queued events replayed exactly once after restart', flush=True)
+        print('NOTE: graceful shutdown persistence only; crash recovery and forced disk spill untested', flush=True)
     finally:
-        if receiver:
-            stop_receiver(receiver, receiver_thread)
+        # Keep the receiver available until rsyslog has stopped.
         if proc:
             if proc.poll() is None:
                 proc.terminate()
@@ -151,6 +153,8 @@ def main():
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+        if receiver:
+            stop_receiver(receiver, receiver_thread)
         if errfile:
             errfile.close()
         if ERR.exists():
