@@ -13,7 +13,6 @@ import uuid
 CONFIG = Path('/etc/rsyslog.d/functional-smoke-ci.conf')
 LOGDIR = Path('/var/log/rsyslog-functional-ci')
 WORKDIR = Path('/var/spool/rsyslog/functional-ci')
-PID = Path('/run/rsyslog-functional-ci.pid')
 OUTPUT = LOGDIR / 'events.log'
 
 
@@ -28,7 +27,7 @@ def main():
         parser.error('rsyslogd not installed')
     if not (1024 <= args.port <= 65535):
         parser.error('port must be between 1024 and 65535')
-    for path in (CONFIG, LOGDIR, WORKDIR, PID):
+    for path in (CONFIG, LOGDIR, WORKDIR):
         if path.exists() or path.is_symlink():
             parser.error(f'refusing to overwrite existing path: {path}')
     with socket.socket() as probe:
@@ -47,7 +46,7 @@ input(type="imtcp" address="127.0.0.1" port="{args.port}" ruleset="smoke")
         checked = subprocess.run(['rsyslogd', '-N1', '-f', str(CONFIG)], capture_output=True, text=True)
         if checked.returncode:
             raise RuntimeError('rsyslog syntax validation failed: ' + checked.stdout + checked.stderr)
-        proc = subprocess.Popen(['rsyslogd', '-n', '-f', str(CONFIG), '-i', str(PID)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        proc = subprocess.Popen(['rsyslogd', '-n', '-f', str(CONFIG), '-i', 'NONE'], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         deadline = time.monotonic() + args.timeout
         while time.monotonic() < deadline:
             if proc.poll() is not None:
@@ -88,7 +87,6 @@ input(type="imtcp" address="127.0.0.1" port="{args.port}" ruleset="smoke")
             if proc.returncode not in (0, -15):
                 print('rsyslog stderr:', err.decode(errors='replace')[-4000:], file=sys.stderr)
         CONFIG.unlink(missing_ok=True)
-        PID.unlink(missing_ok=True)
         shutil.rmtree(LOGDIR, ignore_errors=True)
         shutil.rmtree(WORKDIR, ignore_errors=True)
 
