@@ -10,6 +10,23 @@ This project follows Semantic Versioning.
 ### Added
 - CHANGELOG.md for tracking repository changes and releases.
 - .gitattributes to enforce consistent Linux line endings.
+- Sanitized persistent rsyslog-to-AMA forwarding queue template.
+- Persistent queue architecture and capacity planning documentation.
+- Non-destructive queue recovery runbook.
+- Read-only queue storage inspection script.
+
+### Changed
+- Updated README with persistent queue architecture and configuration guidance.
+- Documented the historical queue migration from `/var/spool/rsyslog` to `/data/rsyslog-queue`.
+- Expanded queue monitoring, troubleshooting, and recovery documentation.
+- Updated implementation status to distinguish available templates from pending production validation.
+
+### Notes
+- Existing production rsyslog forwarding architecture remains unchanged.
+- Persistent queue configuration is based on a historical Ubuntu collector deployment.
+- Queue capacity limits require environment-specific sizing.
+- Hourly log rotation remains planned for a future repository update.
+- Production validation is required before deploying the reference templates.
 
 ## [0.1.0] - 2026-12-26
 
@@ -31,7 +48,7 @@ This project follows Semantic Versioning.
 ### Notes
 - Initial reference release.
 - Production validation is still required.
-- Persistent queues and hourly log rotation are planned.
+- Persistent queues and hourly log rotation were planned for subsequent development.
 
 ### Source Commit
 6420085
@@ -46,4 +63,5 @@ This project follows Semantic Versioning.
 
 | Version | Description |
 |---------|-------------|
+| Unreleased | Repository maintenance and persistent queue reference implementation |
 | v0.1.0 | Initial repository baseline |

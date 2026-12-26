@@ -1,0 +1,23 @@
+# REFERENCE SNIPPET ONLY - NOT A STANDALONE .conf FILE.
+# Replace the EXISTING omfwd action inside the established remote-device ruleset.
+# Never deploy alongside an existing forwarding action: duplicate delivery risk.
+# This snippet follows a historical Ubuntu rsyslog -> local AMA listener pattern.
+# Verify AMA's current listener, template, and existing action before applying.
+# Queue storage must already be configured using queue.spoolDirectory or
+# global(workDirectory=...) on the same filesystem, e.g. /data/rsyslog-queue.
+# Do not set both to conflicting locations.
+# Do not copy this file directly into /etc/rsyslog.d/.
+action(
+    name="forward_device_to_ama"
+    type="omfwd"
+    target="127.0.0.1"
+    port="28330"
+    protocol="tcp"
+    template="RSYSLOG_SyslogProtocol23Format"
+    action.resumeRetryCount="-1"
+    queue.type="LinkedList"
+    queue.filename="device-to-ama"
+    queue.saveOnShutdown="on"
+)
+# Deliberately no queue.maxDiskSpace, size or watermarks:
+# copy and review observed production settings; size from measured rates.
