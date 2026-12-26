@@ -22,6 +22,15 @@ This project follows Semantic Versioning.
 - Update 05: read-only deployment readiness/health orchestration (`scripts/setup-collector.sh`) and `docs/automated-deployment.md`.
 - Update 06: `docs/deployment-readiness.md` installation sequence, activation gate, and acceptance evidence checklist.
 
+#### Fixed (pending CI verification)
+- Corrected ShellCheck `SC1007` warnings in `scripts/install-collector.sh` by replacing ambiguous space-separated empty assignments with six explicit `VAR=''` initializations.
+- Reformatted the bootstrap script for readability without intending to change installation behavior.
+
+#### Local verification
+- PowerShell `git diff --check` returned no errors.
+- `Select-String` confirmed `ARCHIVE_ROOT=''` at line 31.
+- GitHub Actions run `51993158605` failed before this correction because ShellCheck reported `SC1007` on the original initialization line. **A passing CI run for the fix is not yet confirmed.**
+
 #### Validation and limitations
 - Update 05 commit `66880a7` was shown on local and remote branch `pir8g33k/JamesEduard`; working tree was clean.
 - Update 06 runbook SHA256 source/destination matched (`C5A0C59859188BBEBD3B1E43345C883FB42BE804FADFD969064840DAC5B1B530`); Git tracked the file and working tree was clean. This does not establish its commit date or a new release.

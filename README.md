@@ -2207,4 +2207,10 @@ The Update 01 bootstrap filename must be confirmed in the repository before publ
 
 **Deployment boundary:** No automatic AMA installation, DCR creation, production service restart, production activation, or guaranteed rollback is established by Updates 01-06. Archive and queue data must be preserved. The retention timer is an example, not evidence of an enabled schedule.
 
+#### Bootstrap ShellCheck correction (pending CI verification)
+
+The v0.8.0 bootstrap script `scripts/install-collector.sh` initializes six configuration variables using explicit empty strings (`ARCHIVE_ROOT=''`, `QUEUE_ROOT=''`, `SYSLOG_UDP_PORT=''`, `SYSLOG_TCP_PORT=''`, `AMA_FORWARD_HOST=''`, and `AMA_FORWARD_PORT=''`). This corrects ShellCheck `SC1007` warnings caused by ambiguous space-separated assignments. The intended bootstrap behavior remains dry-run by default; `--apply` is required for package and filesystem changes.
+
+The previous GitHub Actions run `51993158605` failed on `SC1007`. Local `git diff --check` produced no errors, and PowerShell inspection confirmed the corrected `ARCHIVE_ROOT` assignment. **Passing CI for this change has not yet been confirmed.** Check the next workflow run before tagging or publishing a release. See `CHANGELOG.md` for the change record.
+
 **Release status:** v0.8.0 remains unreleased. Update README and CHANGELOG as development changes land, review CI and disposable-VM acceptance, then decide whether a pre-release is appropriate.
