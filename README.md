@@ -1962,9 +1962,9 @@ This project follows Semantic Versioning.
 | v0.4.0 | Automated validation and testing | Pre-release published |
 | v0.5.0 | Integration validation and production readiness | Pre-release published |
 | v0.6.0 | Functional localhost TCP Syslog smoke test | Pre-release published |
-| v0.7.0 | Receiver outage and graceful-restart queue recovery | Development; not tagged |
+| v0.7.0 | Receiver outage and graceful-restart queue recovery | Pre-release published |
 
-The v0.8.0 deployment milestone is under development. The status of any v0.7.0 GitHub tag or release must be checked separately; this document does not establish that it was published.
+The v0.8.0 deployment milestone is under development. v0.7.0 has a confirmed GitHub tag and pre-release; v0.8.0 remains in development.
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete change history.
 
@@ -2176,7 +2176,7 @@ Inspect the selected run ID using `gh run view <RUN_ID> --repo pir8g33k/ubuntu-r
 
 **Not validated:** unexpected process crash or power loss, forced disk spill, prolonged backpressure, queue capacity exhaustion, archive rotation/reopening under live writes, AMA forwarding, Sentinel ingestion, or production deployment acceptance. Test results must not be presented as exactly-once delivery guarantees for production.
 
-**Release status:** v0.7.0 is in development and has not been confirmed tagged or published. Review this README and `CHANGELOG.md`, validate the release commit, and publish only as a pre-release until the remaining acceptance work is completed.
+**Release status:** v0.7.0 is tagged and published as a GitHub pre-release (confirmed by `git tag --list` and `gh release list`). Review this README and `CHANGELOG.md`, validate the release commit, and publish only as a pre-release until the remaining acceptance work is completed.
 
 
 ## 22. v0.8.0 Development: Deployment Automation and Readiness (Unreleased)
@@ -2194,7 +2194,7 @@ This milestone introduces staged, opt-in deployment tooling. **Updates 01-06 are
 | 05 | Read-only orchestration and health inspection | `scripts/setup-collector.sh`, `docs/automated-deployment.md` |
 | 06 | Deployment readiness and acceptance runbook | `docs/deployment-readiness.md` |
 
-The Update 01 bootstrap filename must be confirmed in the repository before publishing a command for it. Update 07 safety hardening is **planned, not implemented or validated**.
+The Update 01 bootstrap filename is `scripts/install-collector.sh`. Update 07 safety hardening is implemented as a development candidate, but VM activation and rollback testing remain pending.
 
 ### Safe review sequence
 
@@ -2207,10 +2207,14 @@ The Update 01 bootstrap filename must be confirmed in the repository before publ
 
 **Deployment boundary:** No automatic AMA installation, DCR creation, production service restart, production activation, or guaranteed rollback is established by Updates 01-06. Archive and queue data must be preserved. The retention timer is an example, not evidence of an enabled schedule.
 
-#### Bootstrap ShellCheck correction (pending CI verification)
-
-The v0.8.0 bootstrap script `scripts/install-collector.sh` initializes six configuration variables using explicit empty strings (`ARCHIVE_ROOT=''`, `QUEUE_ROOT=''`, `SYSLOG_UDP_PORT=''`, `SYSLOG_TCP_PORT=''`, `AMA_FORWARD_HOST=''`, and `AMA_FORWARD_PORT=''`). This corrects ShellCheck `SC1007` warnings caused by ambiguous space-separated assignments. The intended bootstrap behavior remains dry-run by default; `--apply` is required for package and filesystem changes.
-
-The previous GitHub Actions run `51993158605` failed on `SC1007`. Local `git diff --check` produced no errors, and PowerShell inspection confirmed the corrected `ARCHIVE_ROOT` assignment. **Passing CI for this change has not yet been confirmed.** Check the next workflow run before tagging or publishing a release. See `CHANGELOG.md` for the change record.
-
 **Release status:** v0.8.0 remains unreleased. Update README and CHANGELOG as development changes land, review CI and disposable-VM acceptance, then decide whether a pre-release is appropriate.
+
+
+#### Update 07: Deployment safety hardening (unreleased)
+
+- `scripts/deploy-collector.sh`: refuses overwrites, existing deployment pointer, suspected existing inputs/rulesets/forwarding, and external includes; checks candidate syntax; creates a private configuration snapshot with SHA256 manifest and verifies it before installing a new drop-in.
+- `scripts/rollback-collector.sh`: validates backup hashes and checks for unexpected changes to existing live drop-ins before removing only the generated drop-in. Saves a pre-rollback snapshot.
+- Both scripts default to dry-run. Mutation requires **both** `--apply --ack-disposable-vm`. This flag is an operator acknowledgment, **not** proof the host is disposable. Never run `--apply` on a production collector.
+- Neither script intentionally modifies `/data/syslog` or `/data/rsyslog-queue`. No AMA restart or DCR change is performed.
+- The conflict scan is conservative and may reject legitimate configurations. It is not a full rsyslog semantic parser. A restart failure requires manual investigation; neither script guarantees transactional recovery.
+- See `docs/deployment-rollback.md` for safety gates and VM acceptance steps. **Only Bash syntax checking was performed on the candidate scripts; ShellCheck, GitHub Actions, and disposable-VM runtime validation remain pending.**

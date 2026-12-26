@@ -22,14 +22,11 @@ This project follows Semantic Versioning.
 - Update 05: read-only deployment readiness/health orchestration (`scripts/setup-collector.sh`) and `docs/automated-deployment.md`.
 - Update 06: `docs/deployment-readiness.md` installation sequence, activation gate, and acceptance evidence checklist.
 
-#### Fixed (pending CI verification)
-- Corrected ShellCheck `SC1007` warnings in `scripts/install-collector.sh` by replacing ambiguous space-separated empty assignments with six explicit `VAR=''` initializations.
-- Reformatted the bootstrap script for readability without intending to change installation behavior.
-
-#### Local verification
-- PowerShell `git diff --check` returned no errors.
-- `Select-String` confirmed `ARCHIVE_ROOT=''` at line 31.
-- GitHub Actions run `51993158605` failed before this correction because ShellCheck reported `SC1007` on the original initialization line. **A passing CI run for the fix is not yet confirmed.**
+#### Update 07: Deployment safety hardening (development candidate)
+- Strengthened `scripts/deploy-collector.sh` with conservative conflict detection, explicit disposable-VM acknowledgment for `--apply`, SHA256-verified backup snapshot, and fail-closed handling of failed activation.
+- Strengthened `scripts/rollback-collector.sh` with backup integrity verification, unexpected drop-in checks, pre-rollback snapshot, and narrow removal of the generated drop-in only.
+- Updated `docs/deployment-rollback.md` and README with the VM-only procedure and recovery limitations.
+- **Validation:** Bash syntax check completed on both scripts; ShellCheck, GitHub Actions and disposable Ubuntu VM activation/rollback testing are pending. No production readiness claim.
 
 #### Validation and limitations
 - Update 05 commit `66880a7` was shown on local and remote branch `pir8g33k/JamesEduard`; working tree was clean.
@@ -38,7 +35,7 @@ This project follows Semantic Versioning.
 - Update 07 deployment safety hardening is pending; no claim of production readiness or v0.8.0 release.
 - Local archives and persistent queues must remain protected; AMA/DCR/Sentinel acceptance is separate.
 
-## [0.7.0] - 2026-12-27 (development; not yet tagged or released)
+## [0.7.0] - 2026-12-27 (GitHub pre-release)
 
 ### Added
 - Automated receiver-outage recovery test (`tests/integration/test_queue_recovery.py`) using 3 baseline and 7 outage messages.
@@ -62,7 +59,7 @@ This project follows Semantic Versioning.
 ### Limitations
 - This demonstrates synthetic graceful-shutdown/restart recovery on an ephemeral Ubuntu CI runner, not crash durability.
 - Forced disk spill, sustained load, production queue sizing, archive rotation lifecycle, AMA forwarding, Sentinel ingestion, and production acceptance remain untested.
-- No v0.7.0 tag or release has been confirmed.
+- v0.7.0 tag and GitHub pre-release were confirmed using `git tag --list` and `gh release list`.
 
 ---
 
@@ -453,7 +450,7 @@ Development changes remain under `[Unreleased]` until a new version is tagged.
 | Version | Description | Status |
 |---|---|---|
 | Unreleased | Further integration and production acceptance | Development |
-| v0.7.0 | Receiver-outage recovery and experimental graceful-restart persistence | Development |
+| v0.7.0 | Receiver-outage recovery and experimental graceful-restart persistence | Pre-release |
 | v0.6.0 | Functional localhost TCP-to-archive smoke test | Pre-release |
 | v0.5.0 | Integration validation and production readiness reference | Pre-release |
 | v0.4.0 | Automated validation and testing | Pre-release |
