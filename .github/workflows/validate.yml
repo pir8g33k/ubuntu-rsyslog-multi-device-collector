@@ -116,6 +116,24 @@ jobs:
           sudo rm -f /etc/rsyslog.d/isolated-smoke-ci.conf
           sudo rmdir /tmp/rsyslog-smoke-work 2>/dev/null || true
 
+      # v0.7.0: Validate isolated queue-recovery fixture syntax only
+      - name: Prepare queue recovery validation environment
+        run: |
+          sudo install -d -m 700 /var/spool/rsyslog/functional-queue-ci
+          sudo install -o root -g root -m 644 \
+            configs/integration/queue-recovery/queue-recovery.conf.example \
+            /etc/rsyslog.d/queue-recovery-ci.conf
+
+      - name: Validate queue recovery configuration
+        run: |
+          sudo rsyslogd -N1 -f /etc/rsyslog.d/queue-recovery-ci.conf
+
+      - name: Cleanup queue recovery validation environment
+        if: always()
+        run: |
+          sudo rm -f /etc/rsyslog.d/queue-recovery-ci.conf
+          sudo rmdir /var/spool/rsyslog/functional-queue-ci 2>/dev/null || true
+
       # v0.6.0: Functional TCP Syslog integration test
       - name: Functional rsyslog smoke test
         run: |

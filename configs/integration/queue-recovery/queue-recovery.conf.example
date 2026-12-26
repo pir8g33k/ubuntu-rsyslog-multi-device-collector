@@ -1,0 +1,29 @@
+# v0.7.0 isolated persistent queue recovery test fixture.
+# Disposable Ubuntu test environment only. Do not deploy to production.
+# Create /var/spool/rsyslog/functional-queue-ci before testing.
+# Validate with rsyslogd -N1 using a staged config in /etc/rsyslog.d/.
+
+global(workDirectory="/var/spool/rsyslog/functional-queue-ci")
+
+module(load="imtcp")
+
+template(name="QueueTestFormat" type="string" string="%msg%\n")
+
+ruleset(name="queue_recovery_test") {
+    action(
+        name="forward_queue_test"
+        type="omfwd"
+        target="127.0.0.1"
+        port="15516"
+        protocol="tcp"
+        template="QueueTestFormat"
+        action.resumeRetryCount="-1"
+        action.resumeInterval="1"
+        queue.type="LinkedList"
+        queue.filename="device-to-ama-test"
+        queue.size="10000"
+        queue.saveOnShutdown="on"
+    )
+}
+
+input(type="imtcp" address="127.0.0.1" port="15515" ruleset="queue_recovery_test")
