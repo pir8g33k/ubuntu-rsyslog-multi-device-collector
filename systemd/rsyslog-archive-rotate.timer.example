@@ -1,0 +1,9 @@
+[Unit]
+Description=Hourly rsyslog device archive rotation
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=0
+Unit=rsyslog-archive-rotate.service
+[Install]
+WantedBy=timers.target

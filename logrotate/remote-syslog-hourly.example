@@ -1,0 +1,18 @@
+# OPT-IN EXAMPLE: only for FIXED active .log files, not date-stamped archives.
+# Replace paths with audited files; never include /data/rsyslog-queue.
+# Requires rsyslog to reopen output files after rotation.
+/data/syslog/fortigate/current.log /data/syslog/watchguard/current.log /data/syslog/vmware/current.log {
+    hourly
+    rotate 168
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    dateformat -%Y%m%d%H%M%S
+    create 0640 syslog adm
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+    endscript
+}

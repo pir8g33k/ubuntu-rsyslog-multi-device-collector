@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate rsyslog fixed-name device archives (opt-in)
+ConditionPathExists=/etc/logrotate.d/rsyslog-device-hourly
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate -s /var/lib/logrotate/rsyslog-device-hourly.status /etc/logrotate.d/rsyslog-device-hourly
