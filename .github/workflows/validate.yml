@@ -12,15 +12,23 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
+      # ------------------------------------------------------------
+      # Repository checkout
+      # ------------------------------------------------------------
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # ------------------------------------------------------------
+      # Install validation dependencies
+      # ------------------------------------------------------------
       - name: Install validators
         run: |
           sudo apt-get update
           sudo apt-get install -y rsyslog logrotate shellcheck
 
-      # v0.6.0: Inspect Ubuntu rsyslog and AppArmor environment
+      # ------------------------------------------------------------
+      # v0.6.0: Inspect rsyslog and AppArmor environment
+      # ------------------------------------------------------------
       - name: Inspect rsyslog AppArmor environment
         run: |
           echo "=== rsyslog executable ==="
@@ -39,27 +47,74 @@ jobs:
             echo "No rsyslog AppArmor profile found"
           fi
 
+      # ------------------------------------------------------------
+      # Bash syntax and ShellCheck
+      # ------------------------------------------------------------
       - name: Bash syntax and ShellCheck
         run: |
           find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
           shellcheck -S warning scripts/*.sh
 
+      # ------------------------------------------------------------
+      # Python unit tests
+      # ------------------------------------------------------------
       - name: Python unit tests
         run: |
           python3 -m unittest discover -s tests -v
 
+      # ------------------------------------------------------------
+      # Python syntax validation
+      # ------------------------------------------------------------
       - name: Python syntax
         run: |
           python3 -m py_compile retention/date-stamped/retention.py
 
+      # ------------------------------------------------------------
+      # v0.6.0: Corrected logrotate validation
+      # ------------------------------------------------------------
       - name: Validate logrotate examples (dry run)
         run: |
+          set -euo pipefail
+
+          sudo install -d -m 755 /tmp/rsyslog-logrotate-ci
+
           for f in logrotate/*.example; do
+            echo "========================================"
             echo "Checking $f"
-            sudo logrotate --debug -s /tmp/ci-logrotate.status "$f"
+            echo "========================================"
+
+            target="/tmp/rsyslog-logrotate-ci/$(basename "$f")"
+
+            # Copy configuration with correct root ownership
+            sudo install -o root -g root -m 644 "$f" "$target"
+
+            # Execute logrotate configuration validation
+            sudo logrotate --debug \
+              -s /tmp/ci-logrotate.status \
+              "$target" 2>&1 | tee /tmp/logrotate-validation.log
+
+            # Detect errors that may not cause a nonzero exit code
+            if grep -Eiq '(^|[[:space:]])error:' /tmp/logrotate-validation.log; then
+              echo "ERROR: Logrotate validation failed for $f" >&2
+              exit 1
+            fi
+
+            echo "PASS: $f"
           done
 
-      # v0.5.0: Isolated rsyslog configuration validation
+      # ------------------------------------------------------------
+      # Cleanup logrotate validation environment
+      # ------------------------------------------------------------
+      - name: Cleanup logrotate test environment
+        if: always()
+        run: |
+          sudo rm -rf /tmp/rsyslog-logrotate-ci
+          sudo rm -f /tmp/ci-logrotate.status
+          sudo rm -f /tmp/logrotate-validation.log
+
+      # ------------------------------------------------------------
+      # v0.5.0: Prepare isolated rsyslog configuration
+      # ------------------------------------------------------------
       - name: Prepare isolated rsyslog test environment
         run: |
           sudo install -d -m 700 /tmp/rsyslog-smoke-work
@@ -68,17 +123,26 @@ jobs:
             configs/integration/isolated-smoke.conf.example \
             /etc/rsyslog.d/isolated-smoke-ci.conf
 
+      # ------------------------------------------------------------
+      # v0.5.0: Validate isolated rsyslog configuration
+      # ------------------------------------------------------------
       - name: Validate isolated rsyslog configuration
         run: |
           sudo rsyslogd -N1 \
             -f /etc/rsyslog.d/isolated-smoke-ci.conf
 
+      # ------------------------------------------------------------
+      # Cleanup isolated rsyslog environment
+      # ------------------------------------------------------------
       - name: Cleanup isolated rsyslog test environment
         if: always()
         run: |
           sudo rm -f /etc/rsyslog.d/isolated-smoke-ci.conf
           sudo rmdir /tmp/rsyslog-smoke-work 2>/dev/null || true
 
+      # ------------------------------------------------------------
+      # Detect potentially sensitive tracked files
+      # ------------------------------------------------------------
       - name: Check for common secret file types
         run: |
           if git ls-files | grep -Ei '(^|/)(\.env|id_rsa|.*\.(pem|key|p12|pfx|pcap|log))$'; then
