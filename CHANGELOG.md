@@ -11,6 +11,24 @@ This project follows Semantic Versioning.
 
 - Crash recovery, forced disk spill, archive rotation lifecycle, AMA/Sentinel acceptance, and production validation remain pending.
 
+
+### [0.8.0] - Unreleased (development checkpoints 01-06)
+
+#### Added
+- Update 01: installation bootstrap reference (verify tracked script filename before documenting invocation).
+- Update 02: configuration generator (`scripts/generate-collector-config.sh`) and `docs/generator-instructions.md`.
+- Update 03: date-stamped retention systemd service/timer examples and `docs/retention-scheduling.md`.
+- Update 04: staged deployment/rollback scripts and `docs/deployment-rollback.md`.
+- Update 05: read-only deployment readiness/health orchestration (`scripts/setup-collector.sh`) and `docs/automated-deployment.md`.
+- Update 06: `docs/deployment-readiness.md` installation sequence, activation gate, and acceptance evidence checklist.
+
+#### Validation and limitations
+- Update 05 commit `66880a7` was shown on local and remote branch `pir8g33k/JamesEduard`; working tree was clean.
+- Update 06 runbook SHA256 source/destination matched (`C5A0C59859188BBEBD3B1E43345C883FB42BE804FADFD969064840DAC5B1B530`); Git tracked the file and working tree was clean. This does not establish its commit date or a new release.
+- Combined installation, configuration activation, retention scheduling, backup integrity, and rollback have **not** been validated on a fresh disposable Ubuntu VM.
+- Update 07 deployment safety hardening is pending; no claim of production readiness or v0.8.0 release.
+- Local archives and persistent queues must remain protected; AMA/DCR/Sentinel acceptance is separate.
+
 ## [0.7.0] - 2026-12-27 (development; not yet tagged or released)
 
 ### Added

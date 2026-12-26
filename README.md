@@ -1964,7 +1964,7 @@ This project follows Semantic Versioning.
 | v0.6.0 | Functional localhost TCP Syslog smoke test | Pre-release published |
 | v0.7.0 | Receiver outage and graceful-restart queue recovery | Development; not tagged |
 
-The next proposed pre-release is **v0.7.0**. v0.6.0 was previously published as a pre-release. v0.7.0 is not yet tagged or published.
+The v0.8.0 deployment milestone is under development. The status of any v0.7.0 GitHub tag or release must be checked separately; this document does not establish that it was published.
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete change history.
 
@@ -2178,3 +2178,33 @@ Inspect the selected run ID using `gh run view <RUN_ID> --repo pir8g33k/ubuntu-r
 
 **Release status:** v0.7.0 is in development and has not been confirmed tagged or published. Review this README and `CHANGELOG.md`, validate the release commit, and publish only as a pre-release until the remaining acceptance work is completed.
 
+
+## 22. v0.8.0 Development: Deployment Automation and Readiness (Unreleased)
+
+This milestone introduces staged, opt-in deployment tooling. **Updates 01-06 are development checkpoints, not evidence of a successful fresh-VM installation or production deployment.** Do not treat a repository clone or a passing CI workflow as an installed collector.
+
+### Components added in Updates 01-06
+
+| Update | Component | Files |
+|---|---|---|
+| 01 | Installation bootstrap | `scripts/install-collector.sh` (verify exact filename against tracked tree before use) |
+| 02 | Configuration generation | `scripts/generate-collector-config.sh`, `docs/generator-instructions.md` |
+| 03 | Date-stamped archive retention scheduling references | `systemd/rsyslog-archive-retention.service.example`, `systemd/rsyslog-archive-retention.timer.example`, `docs/retention-scheduling.md` |
+| 04 | Controlled deployment and rollback references | `scripts/deploy-collector.sh`, `scripts/rollback-collector.sh`, `docs/deployment-rollback.md` |
+| 05 | Read-only orchestration and health inspection | `scripts/setup-collector.sh`, `docs/automated-deployment.md` |
+| 06 | Deployment readiness and acceptance runbook | `docs/deployment-readiness.md` |
+
+The Update 01 bootstrap filename must be confirmed in the repository before publishing a command for it. Update 07 safety hardening is **planned, not implemented or validated**.
+
+### Safe review sequence
+
+1. Review `docs/deployment-readiness.md` and inventory active listeners, forwarding actions, archive paths, timers, AMA/DCR configuration and existing backups.
+2. Review the generated configuration without installing it. Ensure no duplicate `imudp`/`imtcp` port 514 listeners or duplicate `omfwd` actions.
+3. Run read-only checks on a disposable Ubuntu 24.04 VM: `sudo bash scripts/preflight-collector.sh` and `sudo bash scripts/setup-collector.sh --health`.
+4. Validate staged rsyslog syntax using `rsyslogd -N1 -f <staged-config>`. Verify queue storage and `/data/syslog` are not targeted by cleanup.
+5. Do not activate configuration until backup integrity, restore behavior, service lifecycle and conflict detection have been tested on the VM.
+6. After controlled activation in a disposable environment, verify local archives, queue recovery, rotation behavior, and separately AMA/DCR/Sentinel ingestion if configured. Record actual outputs.
+
+**Deployment boundary:** No automatic AMA installation, DCR creation, production service restart, production activation, or guaranteed rollback is established by Updates 01-06. Archive and queue data must be preserved. The retention timer is an example, not evidence of an enabled schedule.
+
+**Release status:** v0.8.0 remains unreleased. Update README and CHANGELOG as development changes land, review CI and disposable-VM acceptance, then decide whether a pre-release is appropriate.
